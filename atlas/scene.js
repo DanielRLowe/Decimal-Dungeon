@@ -24,6 +24,7 @@ uniform sampler2D cover;
 uniform sampler2D ink;
 uniform float time;
 uniform float strength;
+uniform float showGrid;
 uniform float px;
 uniform float lift;
 varying vec2 atlas;
@@ -51,7 +52,7 @@ void main(){
  vec3 sea=mix(vec3(.046,.17,.255),vec3(.13,.39,.475),clamp((lum-.39)*2.8,0.,1.));
  sea+=.038*(a-.5)+ripples+.013*grain;
  vec2 grid=abs(fract(atlas*vec2(36.,15.2)+vec2(0.,.3))-.5);
- sea+=.038*(1.-smoothstep(0.,.035/px,min(grid.x,grid.y)));
+ sea+=.038*showGrid*(1.-smoothstep(0.,.035/px,min(grid.x,grid.y)));
  // Sample the silhouette at neighboring mip levels for a soft continental shelf.
  float coast=texture2D(ink,tile,3.).a;
  sea+=vec3(.13,.32,.31)*coast;
@@ -79,17 +80,23 @@ export class Table {
     const sun = new T.DirectionalLight(0xfff0d0, 2.18);
     sun.position.set(-5, 10, -5);
     this.scene.add(sun);
+    // World coordinates continue beyond ±180°. The geographic textures
+    // repeat, while the political tile spans the entire visible window.
+    const cover = texture(earth),
+      elevation = texture(heights);
+    cover.wrapS = elevation.wrapS = T.RepeatWrapping;
     const ink = texture(paint);
     ink.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.uniforms = {
-      cover: { value: texture(earth) },
-      elevation: { value: texture(heights) },
+      cover: { value: cover },
+      elevation: { value: elevation },
       ink: { value: ink },
       rect: { value: new T.Vector4() },
       lift: { value: 0 },
       px: { value: 1 },
       time: { value: 0 },
       strength: { value: 0.55 },
+      showGrid: { value: 1 },
     };
     this.land = new T.Mesh(
       new T.PlaneGeometry(),
@@ -185,7 +192,7 @@ export class Table {
       this.land.geometry = new T.PlaneGeometry(1, 1, n, n);
     }
   }
-  paint(rect, terrain) {
+  paint(rect, terrain, bordersOnly) {
     const u = this.uniforms;
     // WebGL2 allocates immutable texture storage. Retire the previous GPU
     // allocation before uploading a tile with a different shape or resolution.
@@ -198,6 +205,7 @@ export class Table {
     ink.needsUpdate = true;
     u.rect.value.set(...rect);
     u.strength.value = terrain ? 0.12 : 0.66;
+    u.showGrid.value = bordersOnly ? 0 : 1;
   }
   render(v, time) {
     const { w, h, x, y, scale, az, tilt, lift } = v;

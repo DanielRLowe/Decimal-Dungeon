@@ -1,0 +1,418 @@
+/* Happiness is always paired with a word or number, including on small screens. */
+#game .joy-panel,
+#game .joy-content,
+#game .joy-link {
+  --mood: #81e4d0;
+}
+#game :is(.joy-panel, .joy-content, .joy-value, .joy-row, .joy-head, .joy-result, .joy-stats > div).high {
+  --mood: #ffda75;
+}
+#game :is(.joy-panel, .joy-content, .joy-row, .joy-head, .joy-result, .joy-stats > div).low {
+  --mood: #ffa08b;
+}
+#game :is(.joy-panel, .joy-content, .joy-row, .joy-head, .joy-result, .joy-stats > div).rebel {
+  --mood: #ff8899;
+}
+#game .joy-link.urgent {
+  --mood: #ff9a88;
+}
+#game .joy-link :is(b, svg),
+#game .joy-panel b,
+#game .joy-head b,
+#game .joy-value b,
+#game .joy-stats b {
+  color: var(--mood);
+}
+#game .joy-panel {
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+#game .joy-panel > div,
+.joy-actions,
+.joy-head,
+.joy-venue,
+.joy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#game .joy-panel button.textlink {
+  color: var(--ink);
+  min-height: 29px;
+  padding: 0;
+  font-size: 12px;
+}
+.joy-track {
+  display: block;
+  height: 7px;
+  background: #061826;
+  border-radius: 10px;
+  position: relative;
+  margin: 5px 0;
+}
+.joy-track i {
+  display: block;
+  height: 100%;
+  background: var(--mood);
+  border-radius: inherit;
+}
+.joy-track::after {
+  position: absolute;
+  content: '';
+  inset: -1px 20% -1px 40%;
+  border-inline: 2px solid #122536b0;
+}
+#game button.joy-open {
+  color: var(--mood);
+  background: color-mix(in srgb, var(--mood) 10%, #102434);
+  border: 1px solid color-mix(in srgb, var(--mood) 36%, transparent);
+  font-size: 13px;
+}
+#game .joy-panel button.joy-open {
+  margin-top: 4px;
+  min-height: 30px;
+  padding: 5px;
+}
+.local-troops {
+  font-size: 12px;
+  padding: 6px 0;
+}
+.local-troops > div,
+.local-troops span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#game .local-troops .piece {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  background-image: url('atlas-ui/pieces.png');
+  background-size: 400%;
+}
+#sheet:has(.joy-content, .festival-play) {
+  width: min(724px, 96vw);
+  max-height: 94dvh;
+}
+#sheet:has(.joy-content, .festival-play) .heading {
+  padding: 10px 15px 10px 20px;
+  z-index: 5;
+}
+#sheet .content:has(.joy-content, .festival-play) {
+  padding: 16px 20px;
+}
+.joy-content {
+  font-variant-numeric: tabular-nums;
+}
+.joy-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.joy-stats > div {
+  padding: 10px;
+  background: #1c3649;
+  text-align: center;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.joy-stats b {
+  display: block;
+  font-size: 22px;
+}
+.joy-goal {
+  background: #413a2d;
+  border: 1px solid #edbb675e;
+  color: #ffda87;
+  padding: 10px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+.joy-content small {
+  font-size: 12px;
+  line-height: 1.45;
+  display: block;
+  color: var(--muted);
+}
+#sheet .joy-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: #071a28;
+  border-radius: 9px;
+}
+#sheet .joy-tabs button {
+  flex: 1 1 auto;
+  font-size: 13px;
+}
+#sheet .joy-tabs button.active {
+  color: #ffdb90;
+  background: #2a4658;
+}
+.joy-tabs .flag,
+.joy-row .flag {
+  width: 25px;
+  height: 17px;
+}
+#sheet .joy-row {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 2px;
+}
+#game .joy-row .joy-name {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 6px 0;
+  flex: 1 1 35%;
+  min-width: 0;
+}
+#game .joy-row .joy-value {
+  flex: 1 1 30%;
+  max-width: 235px;
+  font-size: 13px;
+  margin-right: 8px;
+}
+#game .joy-row button.joy-open {
+  width: 144px;
+}
+.joy-head {
+  padding: 12px 3px;
+  font-size: 13px;
+}
+.joy-head > div {
+  flex: 1;
+}
+.joy-head b {
+  font-size: 16px;
+}
+.joy-head > small {
+  text-align: right;
+}
+.joy-head .joy-track {
+  margin: 7px 0 0;
+}
+.joy-arcade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.joy-diplomacy {
+  --accent: #ffab9f;
+  --stage: #674053;
+}
+.joy-supply {
+  --accent: #7fe8d8;
+  --stage: #15636d;
+}
+.joy-pachinko {
+  --accent: #ffdb82;
+  --stage: #564283;
+}
+#game .joy-game {
+  padding: 0 10px 11px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #193346;
+  gap: 4px;
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+#game .joy-game:hover:not(:disabled) {
+  background: #234358;
+  border-color: var(--accent);
+}
+#game .joy-game:disabled {
+  opacity: 0.82;
+}
+.joy-art {
+  margin: 0 -10px 5px;
+  align-self: stretch;
+  background:
+    radial-gradient(ellipse at 50% 100%, var(--stage), transparent),
+    linear-gradient(15deg, #102437, var(--stage));
+}
+#game .joy-art svg {
+  height: clamp(50px, 11vh, 88px);
+  width: 100%;
+}
+.joy-game:disabled .joy-art {
+  filter: grayscale(0.65);
+}
+#game .joy-game b {
+  font-size: 15px;
+}
+#game .joy-game strong {
+  font-size: 17px;
+  color: var(--accent);
+}
+.joy-game small {
+  flex: 1;
+  font-weight: 600;
+}
+.joy-play {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 6px;
+  gap: 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  padding: 7px 2px;
+  font-size: 13px;
+  color: #0a2234;
+  font-weight: 850;
+}
+.joy-game:disabled .joy-play {
+  color: #c6d8de;
+  background: #0d2232;
+}
+.joy-fee {
+  margin: 10px auto;
+  text-align: center;
+}
+.joy-venue {
+  background: #1a3545;
+  padding: 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  border: 1px solid #7197b249;
+}
+.joy-venue b {
+  color: var(--brass);
+}
+.joy-venue button {
+  flex-shrink: 0;
+}
+.joy-venue small {
+  margin-top: 4px;
+}
+.joy-actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.joy-result {
+  text-align: center;
+  padding: 20px;
+  border-radius: 12px;
+  background: radial-gradient(at 50% 0%, #38576a, #132d42);
+}
+.joy-result .joy-track {
+  max-width: 300px;
+  margin: 12px auto;
+}
+#game .joy-result > svg {
+  width: 52px;
+  height: 52px;
+  color: var(--brass);
+}
+.joy-result h2 {
+  color: var(--brass);
+  margin: 8px;
+}
+.joy-result .flag {
+  width: 70px;
+  height: 47px;
+}
+@media (max-width: 1550px) {
+  #game.started #actions [data-act='citizens'] span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  #sheet .content:has(.joy-content, .festival-play) {
+    padding: 12px;
+  }
+  #sheet:has(.joy-content, .festival-play) .heading {
+    padding: 6px 12px;
+  }
+  #sheet:has(.joy-content, .festival-play) h2 {
+    font-size: 17px;
+  }
+  .joy-arcade {
+    grid-template-columns: 1fr;
+  }
+  #game .joy-game {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    text-align: left;
+    padding: 8px;
+    column-gap: 10px;
+  }
+  .joy-art {
+    margin: 0;
+    grid-row: 1 / 5;
+    align-self: center;
+    border-radius: 8px;
+  }
+  .joy-play {
+    padding: 4px;
+    margin: 0;
+  }
+  .joy-head,
+  .joy-venue {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .joy-head > small {
+    text-align: left;
+  }
+  .joy-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .joy-row {
+    flex-wrap: wrap;
+  }
+  #game .joy-row .joy-name {
+    flex-basis: 100%;
+  }
+  #game .joy-row button.joy-open {
+    width: 115px;
+  }
+}
+
+#game .joy-commands {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#game .joy-commands button {
+  padding: 9px 10px;
+}
+#game .joy-commands button.secondary {
+  flex: none;
+  white-space: nowrap;
+  min-width: 64px;
+}
+#game .joy-panel.low small {
+  display: block;
+  color: var(--mood);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+#sheet .joy-content.rebel .joy-result {
+  padding: 12px;
+}
+#sheet .joy-content.rebel h3 {
+  margin: 4px 0 8px;
+}
+#sheet .joy-content.rebel .joy-art svg {
+  height: 54px;
+}
+#sheet .joy-content.rebel .joy-result p {
+  margin: 5px 0;
+}
+#sheet .joy-content.rebel .joy-result .flag {
+  width: 48px;
+  height: 32px;
+}
+#sheet .construction > [data-act^='festival:'] {
+  margin-top: 10px;
+  color: var(--brass);
+}

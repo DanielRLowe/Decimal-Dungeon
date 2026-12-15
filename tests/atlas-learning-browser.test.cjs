@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { exercise } = require('../web/atlas-learning.js');
+const { exercise, answerProblem } = require('../web/atlas-learning.js');
 
 test(
   'Offline WebKit learning, storage, retries, PIN, skill controls and both workbenches',
@@ -13,7 +13,14 @@ test(
   async (t) => {
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'atlas-learning-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const css = ['workbench', 'lesson-board', 'math-paper', 'fraction-workmat', 'atlas-learning'];
+    const css = [
+      'workbench',
+      'lesson-board',
+      'math-paper',
+      'fraction-workmat',
+      'atlas-learning',
+      'atlas-multiply',
+    ];
     const js = [
       'math',
       'place-value',
@@ -25,6 +32,8 @@ test(
       'workbench',
       'lesson-models',
       'lesson-board',
+      'atlas-place-value',
+      'atlas-multiply',
       'atlas-learning',
     ];
     const files = [...css.map((id) => id + '.css'), ...js.map((id) => id + '.js')];
@@ -165,6 +174,55 @@ test(
       return count;
     });
     assert.equal(exercises, 111);
+    const practice = () => page.evaluate(() => AtlasLearning.practice());
+    await practice();
+    assert.equal(await page.locator('.al-setup input[type=number]').inputValue(), '10');
+    assert.equal(await page.getByLabel('Answer only', { exact: true }).isChecked(), true);
+    if (process.env.ATLAS_PRACTICE_PREVIEW)
+      await page.screenshot({ path: path.join(process.env.ATLAS_PRACTICE_PREVIEW, 'practice.png') });
+    await button('Start practice').click();
+    await page.locator('.lc-input').fill('12345678');
+    await button('Check answer').click();
+    await button('Back to map').click();
+    await page.reload();
+    await practice();
+    await button('Resume set').click();
+    assert.equal(await page.locator('.lc-input').inputValue(), '12345678');
+    for (let i = 0; i < 10; i++) {
+      assert.equal(await page.locator('.al-title').textContent(), 'Problem ' + (i + 1) + ' of 10');
+      const q = (await backup()).practiceSet.current;
+      const step = answerProblem(q).steps[0],
+        answer = String([step.answer].flat()[0]);
+      if (step.choices) await button(answer).click();
+      else await page.locator('.lc-input').fill(answer);
+      await button('Check answer').click();
+    }
+    await page.getByText('10 of 10 solved', { exact: true }).waitFor();
+    assert.equal((await backup()).history.filter((e) => e.answerOnly).length, 10);
+    assert.equal((await backup()).history.filter((e) => e.answerOnly)[0].retries, 1);
+    await button('New set').click();
+    await page.locator('.al-setup input[type=number]').fill('1');
+    await page.getByLabel('Practice topic').selectOption('decimal-three');
+    await page.getByLabel('Show every step', { exact: true }).check();
+    await button('Start practice').click();
+    await page.locator('.wb-shell').waitFor();
+    await button('Set options').click();
+    await page.getByLabel('Answer only', { exact: true }).check();
+    await page.getByLabel('Practice topic').selectOption('fraction-add');
+    await button('Start practice').click();
+    await button('Start new set').click();
+    assert.equal(await page.locator('.lc-input').count(), 1);
+    const q = (await backup()).practiceSet.current;
+    await page.locator('.lc-input').fill(answerProblem(q).steps[0].answer);
+    await button('Check answer').click();
+    await page.getByText('1 of 1 solved', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => AtlasLearning.valid(AtlasLearning.backup())), true);
+    await button('Return to map').click();
+    await open();
+    await button('Parent report & settings').click();
+    await page.locator('input[type=password]').fill('1111');
+    await button('Open report').click();
+    await page.getByText('Practice sets · 2', { exact: true }).waitFor();
     assert.deepEqual(errors, []);
   },
 );

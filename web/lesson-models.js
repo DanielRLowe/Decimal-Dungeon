@@ -88,6 +88,7 @@
     if (!m) return null;
     const fig=el('figure');fig.className='lc-model';
     if(m.type==='place-value') root.DungeonPlaceValue.view(fig,m,ctx.verified?.length||0);
+    else if(m.type==='long-product') root.AtlasMultiply.view(fig,m,ctx);
     else if(m.type==='coordinates') grid(fig,m,ctx);
     else if(m.type==='prism'||m.type==='composite') prism(fig,m);
     else if(m.type==='table') {

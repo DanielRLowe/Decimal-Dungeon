@@ -19,3 +19,13 @@ The script writes the Blender scene, preview, binary glTF file, an offline JavaS
 - In the exported GLB each model faces +Z, sits on Y = 0 and measures one unit on its longest axis. Root meshes have no transforms. The Blender scene positions them for display after export.
 - The `Paint` color attribute becomes `COLOR_0`. The `_TEAM` float mask appears as `_team` in Three.js. A value of 1 marks vertices that take the owning country's color.
 - Each 192-pixel square in the thumbnail sheet uses the same order as the preview, left to right and top to bottom.
+
+## Atlas Command compass
+
+The browser uses a PNG. Finder uses a Mac icon resource fork stored in the ZIP. Both are prebuilt so regular packaging works on any platform. After editing `art/atlas-icon.svg`, regenerate them from the project root on a Mac with Inkscape and Swift.
+
+```sh
+inkscape art/atlas-icon.svg --export-filename=web/atlas-ui/atlas-icon.png --export-width=1024
+swift scripts/atlas-icon.swift
+npm run package
+```

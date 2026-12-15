@@ -50,7 +50,8 @@
     problem=root.DungeonPlaceValue.fromSaved(problem);
     const steps=problem.steps;
     const fractionModel=root.DungeonFractionWorkmat.readProblem(problem);
-    const saved=draft?.identity===identity?draft:{};
+    const multiplying=problem.model?.type==='long-product';
+    const saved=draft?.identity===identity?draft:multiplying?root.AtlasMultiply.migrate(problem,draft,matches):{};
     let verified=[];
     for(const value of saved.verified || []) {
       if(verified.length>=steps.length-1 || !matches(steps[verified.length],value)) break;
@@ -73,6 +74,7 @@
       const index=verified.length, step=steps[index];
       const operand=fractionModel && (index===2 || index===3) ? fractionModel.operands[index-2] : null;
       const shell=element('article','lc-board');shell.dataset.lessonBoard='';
+      if(multiplying)shell.classList.add('lc-multiply');
       shell.dataset.lessonStep=index;
       const head=element('header','lc-head'), top=element('div');
       top.append(element('span','lc-eyebrow','Math workbench'),element('h2','',problem.prompt));
@@ -89,8 +91,9 @@
           value=next;message='';persist();render();
           if(origin==='grid')host.querySelector('[data-plot]')?.focus({preventScroll:true});
         }});
-        left.append(paper.sheet);
+        if(!multiplying)left.append(paper.sheet);
         if(fig)left.append(fig);
+        if(multiplying)left.append(paper.sheet);
         if(earlier.children.length) {
           const details=element('details','lc-done');details.open=!fig;
           details.append(element('summary','','My checked work ('+earlier.children.length+')'),earlier);left.append(details);
@@ -104,6 +107,7 @@
       const progress=element('div','lc-progress','Step '+(index+1)+' of '+steps.length);
       const label=element('h3','',step.prompt);label.tabIndex=-1;
       right.append(progress,label);
+      if(multiplying)right.append(element('p','mp-help',step.detail));
       const group=element('div','lc-entry');let field=null;
       function saveMat(next,event){
         if(closed || !shell.isConnected || index!==verified.length)return;
@@ -125,6 +129,7 @@
         if(!value.trim()){message='Enter or choose an answer for this step.';return announce();}
         if(!matches(step,value)){errors++;message=problem.model?.type==='place-value' && index<2 ?
           'Look at just the highlighted digit. '+(index+problem.model.left===0?'Count the whole units.':'It represents part of one whole, so start with 0 and a decimal point.') : 'Try this step again. Use the hint if you need a starting point.';
+          if(multiplying)message=root.AtlasMultiply.retry(step,value,matches);
           if(problem.lessonId==='decimal-round' && index===0 && matches(steps[steps.length-1],value)){
             message='You found the nearest endpoint. First record the number at the left end of the line. You will give the rounded answer in the final step.';
           }
@@ -147,7 +152,8 @@
       } else {
         field=element('input','lc-input');field.type='text';field.maxLength=240;field.autocomplete='off';field.spellcheck=false;
         field.dataset.field='lesson-answer';field.value=value;field.setAttribute('aria-label',operand?'Numerator. '+step.prompt:step.prompt);
-        if(step.plot)field.placeholder='x, y';
+        if(multiplying){field.inputMode='numeric';field.placeholder=step.phase==='total'?'Total tiles':'Your answer';}
+        else if(step.plot)field.placeholder='x, y';
         else if(operand){field.placeholder='Numerator';field.inputMode='numeric';}
         else if(index===0 && fractionModel) field.placeholder='Your estimate';
         else if(step.format==='fraction') field.placeholder='Fraction or mixed number';

@@ -326,3 +326,107 @@ dialog.atlas-learning {
     grid-template-columns: 1fr;
   }
 }
+.al-setup {
+  display: grid;
+  gap: 20px;
+}
+.al-set-fields {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 150px;
+  gap: 16px;
+}
+.al-set-fields .al-field {
+  display: grid;
+  gap: 6px;
+}
+.al-set-fields .al-input {
+  width: 100%;
+  min-height: 40px;
+}
+.al-set-fields select {
+  padding-block: 0;
+}
+.al-setup,
+.al-modes {
+  color-scheme: dark;
+}
+.al-board.al-direct {
+  margin-top: 14px;
+}
+.al-modes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.al-modes legend {
+  font-weight: 750;
+  padding: 0 0 9px;
+}
+.al-modes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--al-line);
+  cursor: pointer;
+  padding: 16px;
+  border-radius: 9px;
+  background: #142638;
+}
+.al-modes label:has(:checked) {
+  border-color: var(--al-brass);
+  background: #24374a;
+}
+.al-modes input {
+  margin: 4px 0 0;
+  accent-color: var(--al-brass);
+  flex: none;
+}
+.al-modes .al-line {
+  margin: 4px 0 0;
+}
+.al-set-previous {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.al-set-previous button {
+  flex: none;
+}
+.al-setup .al-primary {
+  justify-self: start;
+  padding: 12px 28px;
+}
+.al-progress {
+  width: 100%;
+  accent-color: #9fe1ca;
+  height: 9px;
+  margin: 8px 0 16px;
+}
+.al-direct .lc-progress {
+  display: none;
+}
+.al-direct .lc-task h3 {
+  margin-top: 0;
+}
+.al-review {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--al-line);
+}
+@media (max-width: 620px) {
+  .al-set-fields,
+  .al-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .al-set-previous {
+    flex-wrap: wrap;
+  }
+  .al-setup .al-primary {
+    justify-self: stretch;
+  }
+}

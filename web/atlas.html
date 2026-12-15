@@ -9,6 +9,7 @@
       content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
     />
     <title>Atlas Command</title>
+    <link rel="icon" type="image/png" href="atlas-ui/atlas-icon.png" />
     <link rel="stylesheet" href="atlas-ui/fonts.css" />
     <link rel="stylesheet" href="workbench.css" />
     <link rel="stylesheet" href="lesson-board.css" />
@@ -17,6 +18,17 @@
     <link rel="stylesheet" href="country-guide.css" />
     <link rel="stylesheet" href="atlas-learning.css" />
     <link rel="stylesheet" href="atlas.css" />
+    <link rel="stylesheet" href="atlas-borders.css" />
+    <link rel="stylesheet" href="atlas-orders.css" />
+    <link rel="stylesheet" href="atlas-training.css" />
+    <link rel="stylesheet" href="atlas-defense.css" />
+    <link rel="stylesheet" href="atlas-buildings.css" />
+    <link rel="stylesheet" href="atlas-multiply.css" />
+    <link rel="stylesheet" href="atlas-citizens.css" />
+    <link rel="stylesheet" href="atlas-diplomacy.css" />
+    <link rel="stylesheet" href="atlas-supply.css" />
+    <link rel="stylesheet" href="atlas-pachinko.css" />
+    <script defer src=".atlas-settings.js"></script>
     <script defer src="campaign-data.js"></script>
     <script defer src="capitals.js"></script>
     <script defer src="country-profiles.js"></script>
@@ -33,7 +45,14 @@
     <script defer src="workbench.js"></script>
     <script defer src="lesson-models.js"></script>
     <script defer src="lesson-board.js"></script>
+    <script defer src="atlas-place-value.js"></script>
+    <script defer src="atlas-multiply.js"></script>
+    <script defer src="atlas-ui/regions.js"></script>
+    <script defer src="atlas-clip.js"></script>
+    <script defer src="atlas-borders.js"></script>
     <script defer src="atlas-learning.js"></script>
+    <script defer src="atlas-guard.js"></script>
+    <script defer src="atlas-citizens.js"></script>
     <script defer src="strategy.js"></script>
     <script defer src="atlas-models.js"></script>
     <script defer src="atlas-ui/art.js"></script>
@@ -64,9 +83,9 @@
               ><input
                 id="search"
                 type="search"
-                placeholder="Find a country"
+                placeholder="Find country, region or city"
                 autocomplete="off"
-                aria-label="Find a country"
+                aria-label="Find country, region or city"
                 aria-controls="results"
               /><kbd>/</kbd></label
             >
@@ -75,13 +94,15 @@
           <section class="glass" id="panel" aria-label="Country actions"></section>
         </div>
         <div id="clock" class="glass" hidden></div>
-        <div id="route" class="glass" hidden></div>
+        <div id="mission" class="glass" hidden></div>
+        <div id="route" class="glass" aria-live="polite" hidden></div>
         <div id="layers" class="glass"></div>
         <div id="overview" class="glass">
           <canvas id="mini" width="320" height="173" aria-label="Overview"></canvas>
           <div></div>
         </div>
         <div id="news" hidden></div>
+        <div id="dispatch-alert" role="status" class="glass" hidden></div>
         <div id="toast" role="status" hidden></div>
         <div id="celebrate" hidden></div>
         <div id="save-error" role="alert" hidden>Saving is unavailable. Use Settings to download a backup.</div>

@@ -6,7 +6,7 @@ const fs = require('node:fs'),
 const { execFileSync } = require('node:child_process');
 const { exercise } = require('../web/atlas-learning.js');
 test(
-  'Safari engine opens the packaged offline game and completes a three-country operation',
+  'Offline game explores Paris, issues group orders and restores play time and progress',
   { skip: !process.env.ATLAS_WEBKIT },
   async (t) => {
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'atlas-play-'));
@@ -18,7 +18,12 @@ test(
       : await pw.webkit.launch();
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1300, height: 800 } });
-    const errors = [];
+    const errors = [],
+      cityScripts = [];
+    page.on('request', (request) => {
+      const city = request.url().match(/\/atlas-ui\/cities\/(\w+)\.js$/);
+      if (city) cityScripts.push(city[1]);
+    });
     page.on('pageerror', (e) => {
       errors.push(e.message);
       console.log(e.message, e.stack?.slice(0, 420));
@@ -42,11 +47,13 @@ test(
         .locator('[data-act="' + act + '"]')
         .first()
         .click();
+    const order = (act) => page.locator('#sheet[open] [data-order="' + act + '"]').click();
     const find = async (q) => {
       await page.locator('#search').fill(q);
       await page.locator('#search').press('Enter');
     };
     const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('atlas-command.world.v1')));
+    const time = () => page.evaluate(() => JSON.parse(localStorage.getItem('atlas-command.playtime.v1')));
     const snap = async (key) => {
       await page.waitForTimeout(250);
       if (process.env.ATLAS_PREVIEW)
@@ -73,7 +80,7 @@ test(
         }),
     );
     console.log('Initial map, browser frame callbacks per second:', performance);
-    await page.mouse.click(1033, 287);
+    await find('Germany');
     assert.equal(await page.locator('#panel h1').textContent(), 'Germany');
     await click('right');
     await click('tilt');
@@ -82,48 +89,110 @@ test(
     await click('tilt');
     await click('layer:Terrain');
     await click('layer:Political');
+    await find('France');
+    assert.deepEqual(cityScripts, []);
+    await click('explore');
+    assert.equal(await page.locator('#local-atlas[open] h2').textContent(), 'Paris');
+    assert.deepEqual(cityScripts, ['FRA']);
+    await click('poi:0');
+    assert.equal(await page.locator('.city-feature strong').textContent(), 'Eiffel Tower');
+    assert.equal(await page.locator('#local-atlas [data-act="flat"]').isVisible(), true);
+    await snap('paris');
+    await click('exit');
+    await page.locator('#local-atlas').waitFor({ state: 'detached' });
     await find('Mexico');
     await click('lead');
     await click('speed:4');
     await click('build');
     await snap('build');
     await click('buy:city');
+    await click('pause');
     await click('city');
     await page.waitForTimeout(650);
     await snap('city');
     await click('profile');
     await page.locator('[data-profile-close]').click();
+
+    // Keep one unit at home and recall the other two for each attack.
+    await click('units');
+    await order('all');
+    await order('unit:3');
+    await order('save');
+    await page.locator('#ord-name').fill('First group');
+    await order('commit');
+    const [squad] = (await state()).s.squads;
+    assert.deepEqual(squad.ids, [1, 2]);
+    await click('close');
     for (const place of ['Guatemala', 'Belize', 'Honduras']) {
       await find(place);
       await snap('select-' + place);
       assert.equal(await page.locator('#panel h1').textContent(), place);
-      await click('add');
+      await click('direct');
+      await order('group:' + squad.id);
+      await order('choose');
+      assert.match(await page.locator('#route [data-act="sendOrder"]').textContent(), /Attack/);
+      await click('sendOrder');
+      const { s, selected } = await state();
+      assert.deepEqual(s.attacks[0].ids, squad.ids);
+      assert.notEqual(s.owners[selected], 0);
+      await page.waitForFunction(
+        (id) => JSON.parse(localStorage.getItem('atlas-command.world.v1')).s.owners[id] === 0,
+        selected,
+        { timeout: 15000 },
+      );
+      await click('pause');
     }
-    await snap('route');
-    await click('brief');
+    assert.equal(await page.locator('.atlas-learning').count(), 0);
+    assert.equal(await page.evaluate(() => AtlasLearning.backup().history.length), 0);
+    assert.equal((await state()).s.owners.filter((i) => i === 0).length, 4);
+    await click('globe');
+    assert.equal(await page.locator('#game.globe').count(), 1);
+    await snap('globe');
+    await click('globe');
+    // Simulate the last moment of the first play interval in this isolated profile.
+    await page.evaluate(() => {
+      const key = 'atlas-command.playtime.v1';
+      const clock = JSON.parse(localStorage.getItem(key));
+      clock.used = AtlasPlaySettings.intervalMinutes * 60000 - 100;
+      const newValue = JSON.stringify(clock);
+      localStorage.setItem(key, newValue);
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+    });
+    await click('speed:4');
+    await page.locator('.atlas-learning[open]').waitFor();
     const draft = await page.evaluate(() => AtlasLearning.backup().briefing);
     await snap('math');
     await page.reload();
-    await click('brief');
+    await click('pause');
+    await page.locator('.atlas-learning[open]').waitFor();
+    assert.equal(await page.evaluate(() => AtlasLearning.backup().briefing.seed), draft.seed);
     const problem = exercise(draft);
     for (const step of problem.steps) {
-      await page.locator('.lc-input').fill(String([step.answer].flat()[0]));
+      const answer = String([step.answer].flat()[0]);
+      if (step.choices) await page.getByRole('button', { name: answer, exact: true }).click();
+      else await page.locator('.lc-input').fill(answer);
       await page.locator('.lc-submit').click();
     }
     await page.waitForSelector('.atlas-learning', { state: 'detached' });
     const w = await state();
     assert.equal(w.s.owners.filter((i) => i === 0).length, 4);
-    assert.equal(w.s.operations, 1);
+    assert.equal(w.s.operations, 3);
+    assert.equal((await time()).cycle, 1);
     assert.ok(w.s.countries[w.s.home].built.includes('city') || w.s.countries[w.s.home].queue);
     await page.reload();
     await page.waitForSelector('#panel h1');
-    assert.equal((await state()).s.operations, 1);
+    assert.deepEqual((await state()).s.squads, [squad]);
     assert.equal(await page.evaluate(() => AtlasLearning.backup().history.length), 1);
     await click('units');
-    await click('move:2');
-    await click('pick:70');
-    assert.equal((await state()).s.units.find((u) => u.id === 2).move.to, 70);
-    await click('speed:4');
+    await order('clear');
+    await order('unit:3');
+    await order('choose');
+    await find('Guatemala');
+    assert.match(await page.locator('#route [data-act="sendOrder"]').textContent(), /Defend/);
+    await click('sendOrder');
+    await click('pause');
+    const defending = await state();
+    assert.equal(defending.s.units.find((u) => u.id === 3).move.to, defending.selected);
     await click('world');
     await page.waitForTimeout(480);
     await snap('world');
@@ -133,12 +202,20 @@ test(
     const [download] = await Promise.all([page.waitForEvent('download'), click('backup')]);
     const file = path.join(dir, 'backup.json');
     await download.saveAs(file);
+    const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(backup.playtime, await time());
+    assert.equal(backup.learning.history.length, 1);
     await click('new');
     await click('reset');
+    assert.equal((await state()).s, null);
     await click('settings');
     await page.locator('#import').setInputFiles(file);
     await click('confirmImport');
-    assert.equal((await state()).s.operations, 1);
+    const restored = await state();
+    assert.equal(restored.s.operations, 4);
+    assert.deepEqual(restored.s.squads, [squad]);
+    assert.deepEqual(restored.s.units, defending.s.units);
+    assert.deepEqual(await time(), backup.playtime);
     await find('Vatican');
     await snap('tiny');
     await click('pact');

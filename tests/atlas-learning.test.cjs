@@ -14,24 +14,47 @@ function solve(s, changes = {}, id = 'op' + s.history.length) {
   return journal.complete(s, slot, q, result, id);
 }
 
-test('Adaptive briefings progress within a skill, advance, then revisit a mastered skill', () => {
+test('Adaptive briefings interleave even after a hint, then level up within skills and revisit mastered ones', () => {
   const s = journal.fresh();
-  assert.equal(journal.suggestion(s).lessonId, 'place-value');
-  assert.equal(solve(s).difficulty, 2);
-  assert.equal(solve(s).difficulty, 2);
-  assert.equal(solve(s).difficulty, 3);
-  assert.equal(journal.progress(s).mastered, 1);
-  assert.equal(solve(s).lessonId, 'powers-of-ten');
-  assert.equal(solve(s).lessonId, 'place-value');
-  assert.equal(journal.suggestion(s).lessonId, 'powers-of-ten');
-  for (let i = 0; i < 150; i++) solve(s);
+  const loop = ['place-value', 'whole-multiply', 'decimal-compare', 'expressions-order', 'powers-of-ten'];
+  const mixed = journal.fresh();
+  for (let i = 0; i < 10; i++) assert.equal(solve(mixed, { hints: 1 }).lessonId, loop[i % 5]);
+  for (let i = 0; i < 5; i++) solve(mixed, { hints: 1 });
+  assert.ok(!loop.includes(mixed.history.at(-1).lessonId));
+  for (let i = 0; i < 15; i++) {
+    const e = solve(s);
+    assert.equal(e.lessonId, loop[i % 5]);
+    assert.equal(e.difficulty, i < 10 ? 2 : 3);
+  }
+  assert.equal(journal.progress(s).mastered, 5);
+  for (let i = 15; i < 155; i++) {
+    const prior = s.history.slice(-4).map((e) => e.lessonId);
+    const suggestion = journal.suggestion(s);
+    if (i === 19) assert.match(suggestion.reason, /Review a mastered skill/);
+    assert.equal(prior.includes(solve(s).lessonId), false);
+  }
   assert.equal(journal.progress(s).mastered, 37);
   assert.equal(journal.suggestion(s).difficulty, 3);
   assert.equal(journal.valid(s), true);
 });
 
+test('Old unfinished place-value drafts stay on the original generator', () => {
+  const s = journal.fresh();
+  delete s.practiceSet;
+  for (let i = 0; i < 4; i++) {
+    const old = (s.briefing = journal.question(s, { lessonId: 'place-value', difficulty: 2 }));
+    delete old.variant;
+    assert.equal(journal.valid(s), true);
+    assert.equal(journal.exercise(old).steps.at(-1).answer, '1/10');
+    solve(s, { hints: 1 });
+  }
+  assert.equal(journal.suggestion(s).lessonId, 'whole-multiply');
+  assert.equal(new Set(Array.from({ length: 5 }, () => solve(s).lessonId)).size, 5);
+});
+
 test('Hints and retries allow progress, change the next level, and never remove prior marks', () => {
   const s = journal.fresh();
+  s.settings.lessonId = 'place-value';
   solve(s);
   assert.equal(solve(s, { hints: 1 }).independent, false);
   assert.equal(solve(s, { errors: { reasoning: 2 } }).independent, false);
@@ -98,7 +121,7 @@ test('Legacy migration keeps marks, PIN and support settings, merges repeat impo
   const s = journal.importLegacy(journal.fresh(), JSON.parse(raw));
   assert.equal(JSON.stringify(source.state), raw);
   assert.equal(journal.progress(s).mastered, 1);
-  assert.equal(journal.suggestion(s).lessonId, 'powers-of-ten');
+  assert.equal(journal.suggestion(s).lessonId, 'whole-multiply');
   assert.equal(s.settings.mode, 'standard');
   assert.deepEqual(s.pin, source.state.pin);
   assert.equal(s.campaign, undefined);
@@ -123,4 +146,69 @@ test('Legacy migration keeps marks, PIN and support settings, merges repeat impo
     false,
   );
   assert.throws(() => journal.importLegacy(s, { version: 1, lessonBook: { runs: [{}] } }));
+});
+
+test('Answer only has one check for each of the 37 skills, including fraction, plot, and remainder cases', () => {
+  const board = require('../web/lesson-board.js');
+  for (const item of lessons.list)
+    for (const difficulty of [1, 2, 3])
+      for (let index = 0; index < 8; index++) {
+        const q = { lessonId: item.id, difficulty, index, seed: 45 + index, variant: 1 };
+        const short = journal.answerProblem(q);
+        assert.equal(short.steps.length, 1);
+        assert.ok(short.prompt && short.steps[0].prompt, item.id);
+        const step = short.steps[0];
+        const answer = [step.answer].flat()[0];
+        assert.notEqual(answer, undefined);
+        assert.ok(board.matches(step, answer), item.id);
+        assert.equal(board.matches(step, 'invalid'), false);
+        if (step.choices) assert.ok(step.choices.includes(answer), item.id);
+        if (item.id === 'fraction-add') {
+          const [n, d = '1'] = answer.split('/');
+          assert.ok(board.matches(step, 2 * n + '/' + 2 * d));
+        }
+        if (item.id === 'whole-divide') assert.match(answer, /^\d+ R \d+$/);
+        if (item.id === 'decimal-pairs') assert.equal(answer, math.analyze(journal.exercise(q)).answer);
+        if (item.id === 'unit-cubes') assert.equal(+answer, short.model.l * short.model.h * short.model.w);
+        if (item.id === 'whole-divide-fraction' || item.id === 'fraction-of-quantity')
+          assert.equal(step.format, 'fraction');
+        if (item.id === 'coordinate-stories') assert.equal(step.plot, true);
+      }
+});
+
+test('Counted sets survive reloads, stop at the goal, and keep the map and mastery separate', () => {
+  let s = journal.fresh();
+  const q = (s.briefing = journal.question(s, journal.suggestion(s)));
+  s.practice = journal.question(s, { lessonId: 'fraction-area', difficulty: 2 });
+  const original = journal.suggestion(s);
+  const opts = { goal: 10, lessonId: null, difficulty: null, answerOnly: true };
+  for (const goal of [0, 1.5, 101]) assert.throws(() => journal.startSet(s, { ...opts, goal }));
+  journal.startSet(s, opts);
+  const success = { fullyWorked: true, independent: true, answer: '1', errors: {}, hints: 0 };
+  for (let i = 0; i < 10; i++) {
+    s = JSON.parse(JSON.stringify(s));
+    assert.equal(journal.valid(s), true);
+    const current = s.practiceSet.current;
+    assert.ok(!s.history.slice(-4).some((e) => e.lessonId === current.lessonId));
+    assert.equal(journal.finishInSet(s, current, { ...success, fullyWorked: false }), false);
+    assert.equal(journal.finishInSet(s, current, success).operationId, null);
+    assert.equal(journal.finishInSet(s, current, success), false);
+  }
+  assert.equal(s.history.length, 10);
+  assert.equal(s.practiceSet.current, null);
+  assert.equal(journal.valid(s), true);
+  assert.deepEqual(s.briefing, q);
+  assert.equal(s.practice.lessonId, 'fraction-area');
+  assert.deepEqual(journal.suggestion(s), original);
+  assert.equal(
+    journal.progress(s).lessons.some((item) => item.completed),
+    false,
+  );
+  const full = journal.startSet(s, { ...opts, lessonId: 'fraction-add', goal: 3, answerOnly: false });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(full.current.difficulty, i === 2 ? 3 : 2);
+    journal.finishInSet(s, full.current, success);
+  }
+  assert.equal(journal.progress(s).mastered, 1);
+  assert.equal(journal.valid(s), true);
 });

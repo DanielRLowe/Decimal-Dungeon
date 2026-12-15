@@ -1,30 +1,125 @@
 # Atlas Command
 
-[Download the offline game](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Browser.zip) · [Transfer Decimal Dungeon progress](https://github.com/DanielRLowe/Decimal-Dungeon/releases/download/v2.0.0/Decimal-Dungeon-Transfer.zip)
+[Download the offline game](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Browser.zip) · [Mac Dock shortcut only](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Dock.zip) · [Transfer Decimal Dungeon progress](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Decimal-Dungeon-Transfer.zip)
 
 The modern strategy campaign is an offline browser game. The original Decimal Dungeon and its historical campaigns are still available below.
 
+[Campaign ideas](CAMPAIGN-IDEAS.md) · [Guided multiplication](art/atlas-multiply.png)
+
 **To play on a MacBook**, extract `Atlas-Command-Browser.zip`, put the whole **Atlas Command** folder somewhere permanent and open its top-level **index.html** in a regular Safari window. No installation or server is required. With the source checkout you can also open [web/atlas.html](web/atlas.html). Use the same file path and browser profile each time. Local files can have separate saves in different folders. Under **Settings**, use **Download backup** before moving folders or clearing browser data.
+
+**Keep the compass in the Mac Dock.** The full game includes **Atlas Command.html**. If you only want the shortcut, unzip **Atlas-Command-Dock.zip** in Finder on the Mac and place **Atlas Command.html** beside the existing **Game** folder. Drag the HTML file to the files section of the Dock near the Trash. The compass opens the same game page as **index.html**. To choose the usual browser for this file, select it in Finder and use **Command-I → Open with**.
+
+**Updating an existing campaign?** Choose **Settings → Download backup** for each map you play. Save a copy of any custom `Game/.atlas-settings.js` file. Close the game, unzip the new version separately and put its contents in the original Atlas Command folder. Keep the same browser profile. If needed, choose **Settings → Restore backup** to load a saved campaign.
 
 ![Atlas Command showing the political map and country selection](art/atlas-game.png)
 
 ### First campaign
 
-Choose any of 195 countries. For a first route, search for **Mexico**, select **Lead Mexico**, then open **Build** and choose a city expansion. As the game runs, you earn development points. Press **Space** to pause. Search for Guatemala and choose **Add to route**. Add Belize and Honduras, then choose **Start briefing**. Completing one problem claims the three connected countries. Hints and retries are welcome. The game pauses during planning, math and menus. Returning to a saved world starts paused.
+Atlas Command 2.1 adds timed math breaks, a globe, custom borders, a new economy and citizen happiness. [Group orders](art/atlas-orders.png) · [Globe view](art/atlas-globe.png) · [Map workshop](art/atlas-workshop.png)
 
-Drag to pan, scroll or pinch to zoom and hold Shift while dragging to rotate and tilt. The globe button shows the whole world. Select your city or click a group to choose a destination. **How to play** explains agreements, challenges and the race to 25 holdings. Use **Settings → Graphics → Low** for slower devices. A flat map takes over if WebGL 2 is unavailable.
+Lead **Mexico** and race eight rivals to 25 countries. Press **T** for **Troops**, enter **Guatemala** under **Destination** and press Enter. Choose **Nearest spare**, check the price and arrival day, then press **Attack Guatemala**. You pay influence now and take the country on arrival. **Goals** shows ten milestones. Keep playing after the race to unite the world.
+
+**To send troops to Ukraine**, type **Ukraine** in the same destination box. Select the result, then a saved group or **Nearest spare**. This suggests the fastest spare unit while protecting border guards. Confirm **Defend Ukraine** for a free friendly move or **Attack Ukraine** if it borders your empire. Troops can cross your own countries first. Attacks require a land border or sea link. Ships need a sea link.
+
+- Filter the roster by location, type or status and choose **Save group** to name a selection. Click a name to recall its ready members. Use **+** to combine groups. On either map, troops show their empire’s color. Yours also have a white notch. Click a unit, Shift-click to change the selection or press **A** for all ready units. Escape cancels.
+- **Space** pauses for planning. Menus and troop selection suspend play. Confirming an order, starting a building, training, or changing policy or agreements restarts time. Short of influence? Choose **Review on map → Run until ready**. The game pauses when the order is affordable.
+- **G** switches between the globe and the wrapping map. **B** hides state lines and city markers while keeping country borders, buildings and troops. Drag to pan, scroll or pinch to zoom and Shift-drag to turn and tilt terrain. Use **Settings → Graphics → Low** for slower devices. A lightweight map takes over if WebGL 2 is unavailable.
+
+### Defend and grow
+
+[Standing orders](art/atlas-standing.png) · [Training a mixed group](art/atlas-training.png) · [Fastest arrivals](art/atlas-arrivals.png) · [Campaign difficulty](art/atlas-difficulty.png)
+
+**Campaign difficulty** is in Settings and Standings. Choose Relaxed, Easy, Normal, Hard or Expert at any time. Earlier saves start on Normal. Rivals recruit even when expansion stalls. On Normal they check every six game days and aim for three groups per four countries plus a home reserve. Expect a mix of infantry, tanks, jets and ships. Select a rival country to inspect local troops and the facilities you’ll inherit. The slider changes future turns and keeps existing troops, orders, deadlines and math progress. Use Standings to compare troop counts and territory.
+
+**Troop command** sorts both lists by travel time once a destination is selected. A nearby guard can arrive faster than the nearest spare. You can select that guard yourself. The arrival estimate accounts for rail and unit travel rules.
+
+**Standing orders** follow the changing frontier. Press **T**, select troops, then **Guard borders**, or click **Guard** beside a saved group. Choose **All borders**, **Near a country** or **Face a rival**. Review the moves and confirm. A turquoise shield marks your guards on both maps. They travel for free, never attack on their own and finish existing trips before moving again. You can change or end their orders under **D → Standing orders**. Losing the chosen country or eliminating the rival ends that assignment.
+
+**Train** accepts several types in one order at one location. Type quantities or use **+5** and **Max**. The limit is 500 units per order. Choose **Assign to** to reinforce a group, create a new group or leave units unassigned. Check the cost and confirm once. New guards join their assignment on the next game day.
+
+Press **D** or choose **Defense**. Review open borders, incoming groups and challenge deadlines. **Cover borders** suggests free trips to fill gaps while keeping the last guard on each exposed border. Review the routes, then click **Send**. Open **Defense map** for red challenges, orange gaps, green guards and blue incoming help.
+
+- A new challenge pauses play. Have a group there within ten game days or arrange peace. Rivals can issue two simultaneous challenges at 10 countries and three at 25. Click alerts to review replacements or projects.
+- **Battle forecasts** give a range of possible losses for each side. An attack pits the groups making the trip against the rival groups at the destination. A border challenge pits your guards against the challengers. Only participating groups are at risk, so the ranges can change if reinforcements arrive. Matchup bonuses help, and a much larger force can escape without losses. The game uses the campaign’s saved random seed to resolve the uncertainty. Your last group survives battle but can still join a rebellion. If defenders have more than twice your strength, check the chance of being turned back. A failed order costs influence and survivors stay on friendly ground.
+- Each content country adds one **development point** per day. Spend points on buildings, training and agreements. Every 30 days, if you have at least 100 points and no active challenge, you may see an alert suggesting a purchase. You decide whether to spend. Industrial districts earn **influence** and cut construction time. A matching group on a trip saves four influence, up to the rival’s strength. Your home receives a free group the first time you reach 5 countries, then 10, 20, 30 and every ten thereafter. **Policy** offers Growth, Industry or Diplomacy for at least ten game days.
+- **Defense → Surrounded** tracks countries whose every neighbor you hold, including sea links. They need at least one land border. Their price drops by half after match savings, rounded up. Once you own three countries, an unguarded country joins for free after ten full days surrounded. Agreements, pending attacks and rival homes prevent automatic joining. Opening a gap resets the count.
+- If Egypt owns Mongolia, even trade with Egypt blocks your attack on Mongolia. **Review agreement** lets you keep or end the deal across the empire. Trade still allows a rival to challenge you. Non-aggression and alliances prevent challenges.
+- Capture a rival’s founding country while they still hold it and all their remaining territory joins you. Other groups traveling there become reinforcements. Unnecessary influence costs return to your reserves up to the storage limit. Earlier campaigns and journeys carry over. Unconfirmed multi-country plans from the old version are cleared.
+
+### Citizen happiness and festivals
+
+[Host a festival](art/atlas-festivals.png) · [Royal Pachinko](art/atlas-pachinko.png) · [Supply Drop Match-3](art/atlas-match.png) · [Diplomacy Cards](art/atlas-cards.png) · [Respond to a rebellion](art/atlas-rebellion.png)
+
+Press **H** for **Citizens**. The countries in most trouble come first. Click **Boost Happiness** in any country you hold to pick a festival, check how soon happiness will drop or upgrade its entertainment venue. Each country starts at 50%, including existing saves. A turn is 12 game days. Unprotected countries lose 1 point per turn, increasing by 1 at 5, 15, 40, 80 and 140 holdings.
+
+| Happiness | Effect on local production and training per point |
+| --- | --- |
+| 80–100%, Golden Age | Gold star, +25% |
+| 40–79%, Content | Standard |
+| 0–39%, Unrest | Half output, 3 turns to prevent a rebellion |
+
+The modifier covers local development points, industrial influence and materials. Fractions carry forward. Training is instant, so a Golden Age lowers the batch cost to 80% and unrest doubles it. The final price rounds up.
+
+- **Diplomacy Cards** is available right away. Win three calls against the governor for +20%. You get the 5-point entry fee back if you win.
+- **Local Fair** protects the last 25% and unlocks **Supply Drop Match-3** for up to +30%. Swap adjacent tiles and earn bonus time from cascades.
+- **Grand Stadium** protects the last 35% and unlocks **Royal Pachinko**. Clear 10 stars with seven balls for +50%. The moving bucket gives free balls.
+- **Mega Amusement Park** keeps the country at 45% or above. All three venues share a dedicated space and use development points and materials.
+- **Regional festivals** use the best venue in a fully held region or continent. Play once or pay 30 points plus 24 per participating country for +30%. Countries already in rebellion need individual attention.
+
+**Rebellion** turns the country red. All troops stationed there when the countdown ends join the rebels, including guards. Traveling troops stay loyal. Send at least as many troops as the rebels have to **Reconquer** on arrival, or train loyal troops there and confirm the battle. Victory restores 50% happiness. Alternatively, win people back with local festivals to reach 40%. Defectors leave your army permanently.
+
+After uniting the world, keep every country at or above 40% for 36 days to earn the **Happy world** medal. The game keeps your longest streak.
+
+### Build several projects at once
+
+Select a country you own on either map. Click a gray **+** icon to review a project’s price and requirements. **Build** spends development points from your empire and materials from that country, then restarts time. Each active project has its own clock. For example, Mexico can start a city expansion and an industrial district together for 60 points and 55 materials.
+
+The **Materials** meter shows the local supply. Each country stores 60–100 materials and normally recovers 5 per game day until full. The slot count beside the meter shows how many of the country’s 2–6 building slots are in use. Larger countries have more slots and storage. Both completed buildings and active projects use a slot. Earlier saves keep all completed and unfinished projects, even above the new limit.
+
+**Cancel & refund** returns the chosen project’s points, restores materials up to local capacity and frees its slot. When all slots are full, you can still choose **Train groups** and train infantry with points alone.
+
+**Harbors** are available in all 151 coastal countries on the standard map. Extra crossings open when construction finishes. For example, Israel connects to Cyprus and Oman to Iran and Pakistan. These fictional game routes leave the original borders and surrounded-country rules intact. The map estimates custom coastlines from the outlines of the new territories.
+
+### Play time and parent settings
+
+The default is **15 minutes of active play, then one worked adaptive problem**. Hints and retries count. The timer uses real minutes at every speed and stops when paused, in menus, in practice or in a hidden browser tab. Festival games count toward active time while the world stands still. A round in progress can finish before a break. Leaving the problem keeps the campaign paused. Choose **Unlock time** to finish. Time is shared across maps and new campaigns in the same browser profile.
+
+In the extracted folder, open `Atlas Command/Game/.atlas-settings.js` in a plain-text editor. In Finder, **Command + Shift + .** shows hidden files. Change `intervalMinutes` (one second to 1,440 minutes, decimals allowed) and `problemsPerBreak` (1–100), save and reload. In source, use [web/.atlas-settings.js](web/.atlas-settings.js). This is a local preference file. A player with file or browser storage access can change it. Keep custom settings when replacing the game folder.
+
+### Make a map
+
+Open **Edit borders** before choosing a nation or in **Settings**. Choose one or more regions of a country, draw a polygon, or pick from 46 additional territories. Name the country and capital, assign a color, click **Add to map**, then **Play this map**. Up to 24 additions per design are supported. These are game choices, independent of international recognition. The editor computes playable outlines, adjacency and sea links. It keeps the original map intact. New designs start separate worlds. Restore the original boundaries to return to that campaign. A downloaded backup contains the active design and its campaign, math journal and time. Download a separate backup for each design you want to keep.
+
+### Explore a city or practice without a campaign
+
+[Paris and an industrial district](art/atlas-paris.png) · [Downtown Knoxville](art/atlas-knoxville.png)
+
+Select **France → Explore Paris** to visit the Eiffel Tower. When you own France, choose **Projects → Industrial district** and watch it grow on the map. On the world map, open **Buildings → All** and zoom in or select a country to see its icons. Choose a single type such as **Airport** to find airports already built or under construction. Tap one to visit it in the capital. The same six project types work in other original capitals, subject to their regular building requirements. Sites are illustrative and chosen automatically. Custom countries show buildings on the world map only.
+
+Washington, D.C., London, Paris, Berlin, Rome, Tokyo and Moscow have larger districts with custom 3D landmarks. The remaining 188 capitals have automatically generated city centers. Street coverage varies and some heights are estimates. Maps load locally only when opened. Shift-drag to turn and tilt. Pick a landmark or search for streets. **World map** returns to the campaign.
+
+Press **/** to find a country, region or city. **Regions** displays state and province boundaries. **Cities & regions** lists places in the selected country. Search for **Knoxville** to visit the Sunsphere or Neyland Stadium, search for South Gay Street, or zoom out to see Greater Knoxville.
+
+**Practice** starts with 10 mixed problems in **Answer only** mode. Enter just the final answer or select **Show every step** to work toward mastery. In guided whole-number multiplication, enter each small result, such as 45 for 5 × 9. The game handles carries and walks you through the column sums. Choose a goal from 1 to 100, a topic and a difficulty, or let the game adapt. Each solved problem counts once, including retries. **Resume set** picks up unfinished work. Results show first-try answers, hints and retries. Short answers affect future quick practice. Guided work also adjusts the math in play breaks.
+
+The speaker button enables the campaign score *Meridian* and the quieter study score *Contour Lines*. Both are bundled locally.
 
 ### Keep existing math progress
 
-Atlas Command starts a fresh world. **Academy → Parent report & settings** displays mastery, the reason for the next problem and optional overrides. The adaptive path starts new skills at Core. Two consecutive independent solutions at the same level advance difficulty. Two assisted solutions lower it. Three independent Core or Challenge solutions earn mastery. Every fifth operation reviews a mastered topic when available.
+Atlas Command starts a fresh world. **Academy → Parent report & settings** displays mastery, the reason for the next problem and optional overrides. Adaptive math breaks skip the last four skills and start each new skill at Core. Within a skill, two consecutive independent solutions at the same level advance difficulty. Two assisted solutions lower it. Three independent Core or Challenge solutions earn mastery. Every fifth break problem reviews a mastered topic when available. An unfinished math problem keeps its original question after an update.
 
 If the browser cannot find previous progress, extract `Decimal-Dungeon-Transfer.zip` and follow **Start Here.txt**. This updates only the old browser game's `Game/panels.js` in its existing folder. Export the learning file from **Parent progress report** in the old game. In Atlas Command open **Academy → Move learning progress from Decimal Dungeon** and import the file. If a PIN already exists in Atlas Command, use **Parent report & settings** to access the importer. This transfers completed problem history, the decimal workbench mode and the parent PIN verifier when no PIN is set. The old world, in-progress problems and fantasy rewards stay in Decimal Dungeon. Keep backups private.
 
 ### Build and verify Atlas Command
 
-The browser edition includes prebuilt assets. To rebuild from source, run `npm ci` then `npm run package`. This creates the two ZIPs above. Runtime code is bundled into local classic scripts and does not fetch files over the network. See [the Blender guide](art/README.md) for the editable model library and regeneration instructions.
+The browser edition includes prebuilt assets. To rebuild from source, run `npm ci` then `npm run package`. This creates the browser game, Dock shortcut and transfer ZIPs. Runtime code is bundled into local classic scripts and does not fetch files over the network. See [the artwork guide](art/README.md) for the editable model library and icon regeneration instructions.
 
-Run `npm test` for the logic tests. On a development Mac with Playwright WebKit installed, run `ATLAS_WEBKIT=1 npm test` after packaging. The browser tests use isolated saves, open the ZIP contents over file URLs, block web requests and exercise the 3D and fallback maps, a complete operation, backups, lesson levels and Decimal Dungeon transfer.
+Run `npm test` for the logic tests. The optional developer browser tests require Playwright WebKit and explicit opt-in with `ATLAS_WEBKIT=1 npm test` after packaging. Players need only a browser.
+
+The [capital map files](web/atlas-ui/cities) adapt [OpenStreetMap contributors’ data](https://www.openstreetmap.org/copyright) via [Protomaps](https://docs.protomaps.com/basemaps/downloads) and are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Center adjustments incorporate [GeoNames](https://www.geonames.org/) coordinates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To regenerate, install [the map dependencies](scripts/requirements-cities.txt) in a Python virtual environment. Run `python scripts/capital_tiles.py FRA`, then `python scripts/build-capital-maps.py FRA`. Omit the code for all 195 countries. If the dated archive has rotated, supply the same `--url` pointing to a current Protomaps build for both commands. Only regeneration requires a network connection.
+
+[Natural Earth regions](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) and [populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/) are simplified by [build-atlas-regions.py](scripts/build-atlas-regions.py). The separate [Knoxville database](web/atlas-ui/knoxville.js) is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [build-knoxville.py](scripts/build-knoxville.py) processes a [Geofabrik Tennessee extract](https://download.geofabrik.de/north-america/us/tennessee.html). Small buildings are concentrated in central Knoxville. Heights are estimated where unavailable. The original music can be rendered with [render-atlas-score.py](scripts/render-atlas-score.py).
 
 Map art uses [Natural Earth II shaded relief with water](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-2/) cropped to 85° N through 67° S, [Natural Earth rivers](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) and the [GEBCO_08 elevation raster hosted by NASA](https://portal.nccs.nasa.gov/datashare/g6dev/BMNG/gebco_08_rev_elev_2160x1080.png). Rebuild the rivers with `python3 scripts/atlas-rivers.py ne_50m_rivers_lake_centerlines.zip`. Heights are exaggerated for visibility. Roads, units, crossings and simulation events are illustrative. The game includes source links in country profiles and [offline third-party licenses](web/atlas-ui/licenses.txt).
 

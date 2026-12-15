@@ -1,0 +1,107 @@
+{
+  "FRA": {
+    "center": [2.321, 48.859],
+    "poi": {
+      "Eiffel Tower": [2.2945, 48.85826],
+      "Louvre Pyramid": [2.335861, 48.861],
+      "Arc de Triomphe": [2.295028, 48.873778],
+      "Notre-Dame de Paris": [2.35, 48.85306],
+      "Musée d’Orsay": [2.326527, 48.859972],
+      "Place de la Concorde": [2.321236, 48.865633],
+      "Palais Garnier": [2.33167, 48.87194],
+      "Luxembourg Palace": [2.33722, 48.84833],
+      "Grand Palais": [2.3125, 48.8661],
+      "Champ de Mars": [2.29833, 48.85611]
+    }
+  },
+  "GBR": {
+    "center": [-0.119, 51.505],
+    "poi": {
+      "Big Ben (Elizabeth Tower)": [-0.12463, 51.50073],
+      "London Eye": [-0.1194, 51.5033],
+      "Tower Bridge": [-0.0753, 51.5056],
+      "British Museum": [-0.1269, 51.5194],
+      "Trafalgar Square": [-0.12806, 51.50806],
+      "St Paul’s Cathedral": [-0.0983, 51.5138],
+      "Tate Modern": [-0.0994, 51.5078],
+      "Westminster Abbey": [-0.1275, 51.49944],
+      "Hyde Park": [-0.16361, 51.50861],
+      "Covent Garden": [-0.1225, 51.5125]
+    }
+  },
+  "USA": {
+    "center": [-77.031, 38.891],
+    "poi": {
+      "Washington Monument": [-77.035237, 38.889463],
+      "Lincoln Memorial": [-77.050139, 38.889278],
+      "National Air and Space Museum": [-77.02, 38.88833],
+      "National Museum of Natural History": [-77.0259, 38.8913],
+      "Jefferson Memorial": [-77.036528, 38.88139],
+      "National Gallery of Art": [-77.02, 38.8914],
+      "Martin Luther King Jr. Memorial": [-77.04417, 38.88611],
+      "Smithsonian Castle": [-77.025997, 38.888747],
+      "National Museum of African American History and Culture": [-77.03278, 38.89111],
+      "Constitution Gardens": [-77.04307, 38.89115]
+    }
+  },
+  "DEU": {
+    "center": [13.386, 52.516],
+    "poi": {
+      "Brandenburg Gate": [13.3777, 52.5163],
+      "Berlin TV Tower": [13.40944, 52.52083],
+      "Berlin Cathedral": [13.40111, 52.51917],
+      "Museum Island": [13.39556, 52.52139],
+      "Berlin Zoo": [13.3375, 52.50833],
+      "Alexanderplatz": [13.4136, 52.5217],
+      "Victory Column": [13.35, 52.51444],
+      "Potsdamer Platz": [13.37633, 52.50894],
+      "Gendarmenmarkt": [13.39278, 52.51361],
+      "Neues Museum": [13.39778, 52.52056]
+    }
+  },
+  "ITA": {
+    "center": [12.488, 41.896],
+    "poi": {
+      "Colosseum": [12.4922, 41.8902],
+      "Trevi Fountain": [12.48306, 41.90083],
+      "Pantheon": [12.4768, 41.8986],
+      "Roman Forum": [12.4852, 41.8922],
+      "Spanish Steps": [12.4828, 41.9061],
+      "Piazza Navona": [12.4731, 41.899],
+      "Castel Sant’Angelo": [12.4663, 41.9031],
+      "Circus Maximus": [12.4857, 41.8859],
+      "Piazza del Popolo": [12.4763, 41.9107],
+      "Borghese Gallery": [12.4922, 41.9142]
+    }
+  },
+  "JPN": {
+    "center": [139.754, 35.67],
+    "poi": {
+      "Tokyo Tower": [139.74543, 35.65858],
+      "Tokyo Station": [139.76694, 35.68083],
+      "Hama-rikyu Gardens": [139.762, 35.66],
+      "Zojoji Temple": [139.748376, 35.657479],
+      "Kabuki-za Theatre": [139.7681, 35.6697],
+      "Hibiya Park": [139.756056, 35.673694],
+      "Tokyo International Forum": [139.76417, 35.67694],
+      "Tokyo Midtown": [139.73111, 35.66583],
+      "National Art Center": [139.72634, 35.66528],
+      "Ginza": [139.765007, 35.671217]
+    }
+  },
+  "RUS": {
+    "center": [37.622, 55.753],
+    "poi": {
+      "Saint Basil’s Cathedral": [37.62306, 55.7525],
+      "Bolshoi Theatre": [37.61861, 55.76028],
+      "Tretyakov Gallery": [37.620864, 55.741389],
+      "Gorky Park": [37.6, 55.72833],
+      "Pushkin Museum": [37.606029, 55.747029],
+      "Zaryadye Park": [37.629, 55.751],
+      "Moscow Zoo": [37.57722, 55.76194],
+      "Cathedral of Christ the Saviour": [37.60556, 55.74444],
+      "State Historical Museum": [37.6181, 55.755],
+      "GUM Department Store": [37.62139, 55.75472]
+    }
+  }
+}

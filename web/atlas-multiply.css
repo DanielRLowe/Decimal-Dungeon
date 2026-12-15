@@ -1,0 +1,136 @@
+.al-board .lc-multiply .lc-head {
+  padding: 12px 18px;
+}
+.al-board .lc-multiply .lc-head h2 {
+  font-size: clamp(1rem, 1.7vw, 1.16rem);
+}
+.lc-multiply .lc-task h3 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.25;
+  margin: 0.4rem 0;
+}
+.lc-multiply .mp-help {
+  margin: 0 0 12px;
+  color: #c8dce5;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.lc-multiply .lc-input {
+  max-width: 215px;
+  font-weight: 700;
+  font-size: 1.14rem;
+}
+.lc-multiply .lc-visual {
+  padding: 12px;
+}
+.mp-grid {
+  font-variant-numeric: tabular-nums;
+  max-width: 350px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.mp-row {
+  display: grid;
+  grid-template-columns: minmax(52px, 1fr) repeat(var(--mp-cols), minmax(0, min(10.8cqw, 36px)));
+  gap: 2px;
+  align-items: center;
+  padding: 1px 0;
+}
+.mp-label {
+  text-align: right;
+  font-size: clamp(11px, 4.5cqw, 15px);
+  color: #adc8d8;
+  font-weight: 700;
+  padding-right: 6px;
+}
+.mp-cell {
+  display: grid;
+  place-items: center;
+  height: clamp(26px, 10.5cqw, 34px);
+  font-size: clamp(19px, 7.5cqw, 26px);
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 5px;
+  background: #1e3042;
+}
+.mp-factor .mp-label {
+  font-size: 1.38rem;
+}
+.mp-rule {
+  border-bottom: 2px solid #7395aa;
+  padding-bottom: 5px;
+  margin-bottom: 3px;
+}
+.mp-carry .mp-cell {
+  background: transparent;
+  height: 20px;
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+.mp-carry .mp-in {
+  background: #ffce81;
+  color: #302311;
+}
+.mp-carry .mp-label,
+.mp-working .mp-label {
+  color: #ffda94;
+}
+.mp-pick {
+  background: #fae6b9;
+  color: #302311;
+}
+.mp-zero {
+  color: #8eb4ce;
+}
+.mp-slot {
+  color: #ffe09e;
+  background: #473b28;
+  box-shadow: inset 0 0 0 2px #f2c16d;
+}
+.mp-total {
+  padding-top: 5px;
+  margin-top: 3px;
+  border-top: 2px solid #7395aa;
+}
+.mp-complete .mp-cell:not(:empty) {
+  background: #a4edd7;
+  color: #153b37;
+}
+.mp-complete .mp-label {
+  color: #a4edd7;
+}
+@media (max-height: 800px) {
+  .lc-multiply .lc-body {
+    padding: 12px 15px;
+  }
+  .mp-cell {
+    height: 29px;
+    font-size: 22px;
+  }
+  .mp-carry .mp-cell {
+    height: 16px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 700px) {
+  .lc-multiply .lc-body {
+    gap: 10px;
+  }
+  .lc-multiply .lc-visual {
+    padding: 8px;
+  }
+  .lc-multiply .lc-head .lc-eyebrow {
+    display: none;
+  }
+  .lc-multiply .mp-help {
+    font-size: 0.92rem;
+  }
+  .lc-multiply .mp-cell {
+    height: 26px;
+    font-size: 19px;
+  }
+  .lc-multiply .mp-carry .mp-cell {
+    height: 16px;
+    font-size: 14px;
+  }
+}

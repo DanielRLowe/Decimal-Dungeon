@@ -1,0 +1,359 @@
+/* The colors on the buttons and number line show the two possible directions. */
+#sheet .diplomacy {
+  --dc-low: #82ebd9;
+  --dc-high: #ffca75;
+  --dc-gold: #ffda7c;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#sheet .diplomacy .dc-host {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 7px;
+}
+#sheet .dc-portrait {
+  position: relative;
+  flex: none;
+}
+#sheet .dc-portrait svg {
+  display: block;
+  width: 94px;
+  height: 94px;
+  border: 3px solid var(--dc-gold);
+  border-radius: 50%;
+  box-shadow:
+    0 4px 0 #0a1824,
+    0 0 0 3px #ffffff18;
+}
+#sheet .dc-portrait .flag {
+  position: absolute;
+  bottom: 2px;
+  right: -4px;
+  width: 33px;
+  height: 24px;
+  border: 2px solid #ffedc1;
+  box-shadow: 0 2px 7px #0008;
+}
+#sheet .dc-intro {
+  flex: 1;
+  min-width: 0;
+}
+#sheet .dc-intro small {
+  display: block;
+  color: var(--dc-gold);
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+#sheet .dc-intro b {
+  font-size: clamp(16px, 2vw, 20px);
+  line-height: 1.26;
+}
+#sheet .dc-clock {
+  --dc-color: var(--dc-low);
+  display: grid;
+  place-content: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  flex: none;
+  font-size: 18px;
+  font-weight: 850;
+  color: var(--dc-color);
+  background:
+    radial-gradient(closest-side, #152c3b 83%, transparent 86%),
+    conic-gradient(var(--dc-color) var(--dc-left, 360deg), #395263 0);
+}
+#sheet .dc-clock.dc-urgent {
+  --dc-color: #ffac82;
+}
+#sheet .dc-table {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: 'player cards opponent' 'message message message';
+  align-items: center;
+  gap: 15px 6px;
+  padding: 21px 10px 13px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #8177da45 0 15%, transparent 15.5%),
+    radial-gradient(ellipse at 100% 100%, #b34d9c44 0 19%, transparent 19.5%),
+    radial-gradient(ellipse at center, #50468d, #292851 86%);
+  border-radius: 16px;
+  border: 1px solid #b1a2e280;
+  box-shadow:
+    inset 0 0 0 5px #282a52,
+    inset 0 0 0 6px #f6dbb639;
+}
+#sheet .dc-score {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 15px;
+}
+#sheet .dc-you {
+  grid-area: player;
+}
+#sheet .dc-opponent {
+  grid-area: opponent;
+}
+#sheet .dc-stars {
+  display: flex;
+  gap: 2px;
+  color: #252246;
+}
+#sheet .dc-stars svg {
+  width: clamp(21px, 2.6vw, 29px);
+  height: clamp(21px, 2.6vw, 29px);
+  stroke: #c0b7f8;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+#sheet .dc-stars .dc-won {
+  color: var(--dc-gold);
+  stroke: #ffefbe;
+  filter: drop-shadow(0 0 6px #ffdd7477);
+}
+#sheet .dc-cards {
+  grid-area: cards;
+  display: flex;
+  align-items: center;
+  gap: clamp(15px, 2.2vw, 25px);
+}
+#sheet .dc-face,
+#sheet .dc-next {
+  width: clamp(82px, 14vw, 109px);
+  aspect-ratio: 3 / 4;
+  perspective: 700px;
+}
+#sheet .dc-face {
+  transform: rotate(-4deg);
+}
+#sheet .dc-next {
+  transform: rotate(4deg);
+}
+#sheet .dc-back,
+#sheet .dc-front {
+  display: grid;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffef3, #fff0ce);
+  box-shadow:
+    inset 0 0 0 5px #fff9ea,
+    inset 0 0 0 7px #f0bf7c,
+    0 3px 0 #efbd80,
+    0 10px 13px #120f3b70;
+  line-height: 1;
+  font-size: clamp(42px, 7vw, 55px);
+  font-weight: 900;
+  color: #282954;
+}
+#sheet .dc-front b {
+  font-weight: 900;
+  text-shadow: 0 3px #eec795;
+}
+#sheet .dc-front i {
+  position: absolute;
+  color: #ec7e45;
+  top: 12px;
+  left: 12px;
+}
+#sheet .dc-front i:last-child {
+  inset: auto 12px 12px auto;
+  transform: rotate(180deg);
+}
+#sheet .dc-front svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+#sheet .dc-back {
+  color: #fff;
+  background:
+    repeating-linear-gradient(45deg, #ffffff16 0px 2px, transparent 2px 15px),
+    repeating-linear-gradient(-45deg, #ffffff16 0px 2px, transparent 2px 15px),
+    linear-gradient(145deg, #ca4884, #733982);
+  box-shadow:
+    inset 0 0 0 5px #fff4ce,
+    inset 0 0 0 7px #913a77,
+    inset 0 0 0 8px #ffd5b7,
+    0 3px 0 #e1ab87,
+    0 10px 13px #120f3b70;
+}
+#sheet .dc-back span {
+  display: grid;
+  place-items: center;
+  width: 65%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #ffeab8;
+  background: #622a71;
+  box-shadow:
+    0 0 0 2px #ffdd9d,
+    0 0 0 7px #ffffff2e;
+  font-size: 0.8em;
+}
+#sheet .dc-message {
+  grid-area: message;
+  justify-self: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8f3ff;
+}
+#sheet [data-winner='player'] .dc-message {
+  color: var(--dc-low);
+}
+#sheet [data-winner='governor'] .dc-message {
+  color: var(--dc-high);
+}
+#sheet .dc-line {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+#sheet .dc-line span {
+  display: grid;
+  place-content: center;
+  font-size: 16px;
+  font-weight: 850;
+  min-height: 30px;
+  border-radius: 5px;
+  color: var(--dc-low);
+  background: #184748;
+}
+#sheet .dc-line [data-side='current'] {
+  background: #fff3d8;
+  color: #2b2852;
+}
+#sheet .dc-line [data-side='higher'] {
+  color: var(--dc-high);
+  background: #533b31;
+}
+#sheet .dc-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+#game #sheet .dc-buttons button {
+  font-size: 18px;
+  font-weight: 850;
+  color: #0f3134;
+  background: linear-gradient(#aff7e1, #68d6c5);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 #288e89;
+  min-height: 48px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+#sheet .dc-buttons button span {
+  font-size: 22px;
+}
+#game #sheet .dc-buttons [data-call='higher'] {
+  color: #4d2416;
+  background: linear-gradient(#ffe69f, #ffac5b);
+  box-shadow: 0 3px 0 #ce6742;
+}
+#game #sheet .dc-buttons button:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+#game #sheet .dc-buttons button[aria-disabled='true'] {
+  opacity: 0.47;
+  cursor: default;
+}
+#game #sheet .dc-buttons button:focus-visible {
+  outline-color: #322548;
+  outline-offset: -5px;
+}
+#sheet .dc-footer {
+  text-align: center;
+  color: #c7dce7;
+  font-size: 12.5px;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+#sheet .dc-footer b {
+  color: var(--dc-gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sheet .dc-motion .dc-next .dc-front {
+    animation: dc-flip 0.3s ease-out;
+  }
+  #sheet .dc-motion[data-winner='player'] .dc-you .dc-won,
+  #sheet .dc-motion[data-winner='governor'] .dc-opponent .dc-won {
+    animation: dc-pop 0.44s ease-out;
+  }
+}
+@keyframes dc-flip {
+  from {
+    transform: rotateY(-86deg) translateY(-5px);
+  }
+  to {
+    transform: rotateY(0) translateY(0);
+  }
+}
+@keyframes dc-pop {
+  45% {
+    transform: translateY(-4px) scale(1.16);
+  }
+}
+@media (max-width: 635px) {
+  #sheet .diplomacy {
+    gap: 9px;
+  }
+  #sheet .diplomacy .dc-host {
+    gap: 11px;
+    padding: 0;
+  }
+  #sheet .dc-portrait svg {
+    width: 70px;
+    height: 70px;
+  }
+  #sheet .dc-portrait .flag {
+    width: 24px;
+    height: 18px;
+  }
+  #sheet .dc-clock {
+    width: 51px;
+    height: 51px;
+    font-size: 15px;
+  }
+  #sheet .dc-intro small {
+    font-size: 11px;
+  }
+  #sheet .dc-intro b {
+    font-size: 14px;
+  }
+  #sheet .dc-table {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'player opponent' 'cards cards' 'message message';
+    padding: 14px 9px;
+    gap: 10px;
+  }
+  #sheet .dc-cards {
+    justify-self: center;
+  }
+  #sheet .dc-score {
+    font-size: 13px;
+    gap: 3px;
+  }
+  #sheet .dc-stars svg {
+    width: 18px;
+    height: 18px;
+  }
+  #sheet .dc-message {
+    font-size: 13px;
+  }
+  #sheet .dc-line span {
+    font-size: 14px;
+  }
+  #game #sheet .dc-buttons button {
+    font-size: 16px;
+  }
+}

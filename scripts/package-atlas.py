@@ -1,21 +1,146 @@
-"""Assemble the offline Safari release and an optional Decimal Dungeon transfer helper."""
+"""Assemble the offline game, its Mac Dock shortcut and the learning transfer helper."""
 
 from html.parser import HTMLParser
 from pathlib import Path
+from struct import pack
+from subprocess import check_output
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 BROWSER = "Atlas-Command-Browser.zip"
+DOCK = "Atlas-Command-Dock.zip"
 TRANSFER = "Decimal-Dungeon-Transfer.zip"
 
 START = """Atlas Command • Offline browser edition
 
 1. Extract the ZIP and move the whole Atlas Command folder to a permanent location.
 2. In Safari, open the top-level index.html in a regular window. Keep the Game folder beside it.
-3. Pick a home country on the map. You can pause, plan a route and build while you play.
-   A Command briefing covers up to three countries. Hints and retries still count for the route.
+3. Lead Mexico. Press T for Troops. Type Guatemala under Destination and press Enter.
+   Choose Nearest spare. Review the price, arrival day and possible losses, then click
+   Attack Guatemala. Spend influence now and take this independent country on arrival.
+4. Press Space to pause or play. Confirming orders restarts time. Check Goals for rewards.
+
+Keep Atlas Command in the Mac Dock
+
+Unzip with Finder on the Mac to keep the compass icon. Leave Atlas Command.html next to
+the Game folder. Drag Atlas Command.html to the files section of the Dock near the Trash.
+Click the compass to play. If it opens in a different browser, select Atlas Command.html
+in Finder, press Command-I and set Open with to your usual browser. Keep using the same
+browser profile and game folder to see your saved campaign.
+
+Move troops and guard your borders
+
+To send troops to Ukraine, press T, type Ukraine under Destination and pick it from the list.
+Choose Nearest spare for the quickest spare unit or select a saved group. Defend your own
+country for free or attack across a border or sea link. Check the route before sending.
+Both lists show the fastest arrivals first. Nearest spare skips guards even if they are closer.
+
+Use Save group to name a selection. Click its name to recall the ready members. On either
+map, troops wear their empire’s color and yours have a white notch. Shift-click to add or
+remove troops. Press A for all ready units.
+
+Press D for Defense. Review Cover borders and click Send to fill gaps for free. A challenge
+gives you ten game days to get a guard there or make peace. Click alerts to review
+replacements or projects and spend development points. Every country adds one point per day.
+
+Press T, select units and choose Guard borders, or click Guard beside a saved group.
+Follow all borders, the border near one of your countries or the border with a rival.
+Confirm once. Guards check the map daily and travel through friendly territory for free.
+A turquoise shield marks them on both maps. Press D and choose Standing orders to change
+or end an assignment. Current journeys finish first.
+
+Open Train to buy multiple units at once. Type quantities for several types or use +5 or
+Max. Each order can contain up to 500 units at one location. Assign to can add them directly
+to an existing guard group or create a new group. Review the total, then confirm once.
+
+Settings and Standings both have a Campaign difficulty slider. On Normal, rivals can
+recruit a mix of units every 6 days. Capture their countries to keep their facilities.
+Standings shows each empire's unit count. Difficulty changes leave math settings alone.
+
+Check the range of possible losses for each side. Only the groups in the fight are at risk.
+On attack, your travelers face the groups at the destination. On defense, your guards face
+the challengers. Matchup bonuses help. A much larger force might lose no groups at all.
+The game uses a little luck to decide the result and saves the random seed with your
+campaign. Your last group survives battles. If defenders have more than twice your strength,
+check the chance of being turned back. A failed order costs influence and survivors
+stay on friendly ground.
+
+Grow your empire
+
+You get a free group at home when you first reach 5 countries, then 10, 20, 30 and so on.
+At 10 countries you can face two challenges at once. At 25 you can face three.
+
+Open Defense and choose Surrounded. Hold all a country’s neighbors, including sea links,
+for half price. It must have a land border. Once you hold three countries, an unguarded
+neighbor can join for free after ten full days surrounded. Rival homes, active orders and
+agreements block automatic joining.
+
+If Egypt owns Mongolia, a deal with Egypt also covers Mongolia. Choose Review agreement
+to keep or end the deal for the whole empire. Take a rival’s founding country while they
+still hold it and all their remaining countries join you.
+
+Keep your citizens happy
+
+Press H to see which country needs you most. New countries start at 50% happiness.
+A turn lasts 12 game days. Bigger empires lose happiness faster. At 80%, a gold star
+means 25% more local resources and troops per point. Below 40%, production halves.
+Reach 40% within 3 turns or all stationed troops will join the rebellion.
+
+Click Boost Happiness. Try higher or lower with the governor for +20%. Losing or
+leaving costs 5 points. Build a Local Fair to unlock Match-3 for up to +30%, then
+a Grand Stadium to unlock Royal Pachinko for up to +50%. A Mega Amusement Park
+keeps happiness at 45% or more. Venues have their own space.
+
+Own a whole region or continent? Choose Regional festivals. Play once for everyone
+or pay to celebrate. Rebellions need a local festival to reach 40% or a reconquest.
+To reconquer, send enough troops to match the rebels. They fight on arrival. You
+can also train loyal troops there and choose Reconquer. Victory restores 50%.
+After conquering the world, keep everyone at 40% or more for 36 days to win a medal.
+
+Build several projects at once
+
+Select a country you own. Click a gray + icon to see the price and requirements. Choose
+Build to spend development points and local materials. Try starting a city expansion and
+an industrial district together in Mexico. Each project has its own clock.
+
+Check the Materials meter and the slot count beside it. Each country has 2–6 slots and
+stores 60–100 materials depending on its size. It normally recovers 5 materials per game day until
+full. Both finished buildings and active projects use slots. Older campaigns keep all
+their buildings and work underway. Even with every slot full, you can choose Train groups
+and train infantry with points alone.
+
+Coastal countries can build harbors. New crossings open when the harbor is ready.
+Check the Harbor card for destinations. Landlocked countries cannot build harbors.
+
+Play time and exploring the map
+
+The timer counts 15 minutes of active play, including festival games. You can finish a
+round in progress. The game pauses for one adaptive problem when time runs out. Hints and retries count. If you leave during math, choose Unlock
+time to finish. Practice is optional and has its own history.
+
+Press G to switch between the globe and the map. Press B for Borders only to hide state lines
+and city labels. Edit borders is available before you start or in Settings.
+Each design saves its own campaign. Returning to the original borders also
+brings back the original campaign. Your math history and remaining play time follow you.
+
+Select a country and choose Explore in 3D to visit its capital. Try Paris and the Eiffel Tower.
+On either map, open Buildings and choose All. Zoom in or select a country to see its icons.
+Choose Airport to find airports already built or under construction. Tap one to visit it
+in the capital. Custom countries show buildings on the world map only. Hold Shift and drag
+to turn or tilt the view.
+
+The game loads each city from this folder when you open it. Washington, D.C., London, Paris,
+Berlin, Rome, Tokyo and Moscow have larger maps and custom landmarks. The other capitals use
+automatically generated maps of their centers. Street and building coverage varies. Search
+for Knoxville to explore its wider area, including the Sunsphere.
+
+Open Practice for 10 mixed problems, even before choosing a country. Pick Answer only for
+just the final answer or Show every step to earn mastery marks. In guided whole-number
+multiplication, enter each small result, such as 45 for 5 × 9. The game handles carries
+and helps you add each column. You can choose a different goal and topic.
+Use the speaker button to hear the new campaign and study music.
 
 The game runs locally. No app, internet connection, server or Blender installation is required.
 Reopen the same folder in the same browser profile to continue. Use the game's backup option
@@ -32,6 +157,15 @@ Select Decimal-Dungeon-learning.json. Importing the same records twice will not 
 Your older campaigns and unfinished work stay in Decimal Dungeon.
 
 Credits are included in Game/atlas-ui/licenses.txt and Game/historical-atlas-credits.html.
+Cities and regions use Natural Earth data. The street maps in Game/atlas-ui/cities and
+Game/atlas-ui/knoxville.js are adapted from © OpenStreetMap contributors via Protomaps
+and Geofabrik. These map databases are available under ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://docs.protomaps.com/basemaps/downloads
+City center coordinates include data adapted from GeoNames under CC BY 4.0.
+https://www.geonames.org/
+https://creativecommons.org/licenses/by/4.0/
 """
 
 TRANSFER_STEPS = """Decimal Dungeon • Learning transfer for the offline browser edition
@@ -86,14 +220,36 @@ class Resources(HTMLParser):
         self.files.add(path.as_posix())
 
 
+def city_assets():
+    """Include on-demand maps even though they have no script tags in the entry point."""
+    codes = check_output(
+        ["node", "-p", "require('./campaign-data.js').NATIONS.map(n => n.code).join(' ')"],
+        cwd=WEB, text=True,
+    ).split()
+    return {"atlas-ui/knoxville.js"} | {f"atlas-ui/cities/{code}.js" for code in codes}
+
+
+def write_shortcut(out, folder=""):
+    """Bundle a relative HTML link with only the two Mac metadata fields for its icon."""
+    name = "Atlas Command.html"
+    out.writestr(folder + name, INDEX)
+    # AppleDouble v2. FinderInfo (entry 9) starts after the 50-byte header.
+    # Set kHasCustomIcon at offset 8. The icon resource fork is entry 2.
+    info = pack(">8xH22x", 0x0400)
+    icon = (ROOT / "art/atlas-icon.rsrc").read_bytes()
+    header = pack(">II16sHIIIIII", 0x00051607, 0x00020000, b"Mac OS X        ", 2,
+                  9, 50, len(info), 2, 50 + len(info), len(icon))
+    out.writestr("__MACOSX/" + folder + "._" + name, header + info + icon)
+
+
 def package():
     parser = Resources()
     parser.feed((WEB / "atlas.html").read_text(encoding="utf-8"))
-    assets = parser.files | {
-        "assets/empire-overture.m4a", "assets/frontier-battle.m4a",
+    assets = parser.files | city_assets() | {
+        "assets/atlas-command.m4a", "assets/atlas-study.m4a",
         "atlas-ui/pieces.png", "atlas-ui/licenses.txt", "historical-atlas-credits.html",
     }
-    # Stage both archives before replacing earlier release artifacts.
+    # Stage the archives before replacing earlier release artifacts.
     with TemporaryDirectory(dir=ROOT) as tmp:
         with ZipFile(Path(tmp, BROWSER), "w", ZIP_DEFLATED) as out:
             out.writestr("Atlas Command/index.html", INDEX)
@@ -101,10 +257,13 @@ def package():
             out.write(WEB / "atlas.html", "Atlas Command/Game/index.html")
             for asset in sorted(assets):
                 out.write(WEB / asset, "Atlas Command/Game/" + asset)
+            write_shortcut(out, "Atlas Command/")
+        with ZipFile(Path(tmp, DOCK), "w", ZIP_DEFLATED) as out:
+            write_shortcut(out)
         with ZipFile(Path(tmp, TRANSFER), "w", ZIP_DEFLATED) as out:
             out.writestr("Decimal Dungeon Transfer/Start Here.txt", TRANSFER_STEPS)
             out.write(WEB / "panels.js", "Decimal Dungeon Transfer/Game/panels.js")
-        for filename in (BROWSER, TRANSFER):
+        for filename in (BROWSER, DOCK, TRANSFER):
             archive = Path(tmp, filename)
             with ZipFile(archive) as completed:
                 if completed.testzip():

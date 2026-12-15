@@ -28,7 +28,7 @@ test('every modern country has a valid start with eight distinct rivals and all 
   }
 });
 
-test('only a connected operation succeeds and a completed question can never pay twice', () => {
+test('only a connected operation succeeds and duplicate orders cannot spend influence twice', () => {
   const s = S.create(mexico);
   const [gtm, blz, hnd] = ['GTM', 'BLZ', 'HND'].map(id);
   const before = resume(s);
@@ -51,8 +51,19 @@ test('only a connected operation succeeds and a completed question can never pay
     [gtm, blz],
     [gtm, hnd],
   ]);
+  assert.equal(plan.affordable, true);
+  assert.equal(
+    plan.cost,
+    plan.legs.reduce((sum, leg) => sum + leg.cost, 0),
+  );
   assert.deepEqual(s, before);
   success(S.launch(s, [gtm, blz, hnd], 1));
+  const reward = S.goals(s).find((g) => g.done);
+  assert.equal(reward.name, 'New borders');
+  assert.equal(s.influence, before.influence - plan.cost + reward.influence);
+  assert.equal(s.points, before.points + reward.points);
+  assert.match(s.news[0].text, /New borders achieved/);
+  assert.equal(S.income(s), 5);
   assert.equal(S.total(s), 4);
   assert.equal(s.operations, 1);
   assert.equal(s.units.filter((u) => u.move).length, 3);
@@ -65,13 +76,181 @@ test('only a connected operation succeeds and a completed question can never pay
   assert.ok(S.valid(s));
 });
 
+test('insufficient influence leaves a legal route intact and launch becomes available at the quoted price', () => {
+  const s = S.create(mexico);
+  s.influence = 0;
+  const before = resume(s);
+  const route = [id('GTM')];
+  const plan = success(S.preview(s, route));
+  assert.equal(plan.affordable, false);
+  assert.equal(plan.shortfall, plan.cost);
+  assert.equal(S.launch(s, route, 'order').ok, false);
+  assert.deepEqual(s, before);
+  success(S.tick(s, Math.ceil(plan.shortfall / S.influenceIncome(s))));
+  const reserve = s.influence;
+  success(S.launch(s, route, 'order'));
+  assert.equal(s.influence, reserve - plan.cost);
+  assert.equal(S.income(s), 3);
+  success(S.tick(s, 100));
+  assert.equal(s.influence, S.influenceCap(s));
+  resume(s);
+});
+
+test('a chosen policy trades off growth, project speed and agreements for ten game days', () => {
+  const s = S.create(us);
+  assert.equal(s.policy, 'growth');
+  assert.equal(S.influenceIncome(s), 3);
+  assert.equal(S.setPolicy(s, 'growth').ok, false);
+  assert.equal(S.setPolicy(s, '__proto__').ok, false);
+  const base = S.canBuild(s, us, 'industry').days;
+  success(S.setPolicy(s, 'industry'));
+  assert.equal(S.income(s), 4);
+  assert.equal(S.influenceIncome(s), 2);
+  assert.equal(s.policyUntil, 11);
+  success(S.build(s, us, 'industry'));
+  assert.equal(s.countries[us].queue.days, Math.ceil(base * 0.75));
+  success(S.tick(s, 9));
+  assert.equal(S.setPolicy(s, 'diplomacy').ok, false);
+  const copy = resume(s);
+  success(S.tick(copy));
+  success(S.setPolicy(copy, 'diplomacy'));
+  assert.equal(S.income(copy), 2);
+  assert.equal(S.influenceIncome(copy), 3);
+  success(S.agree(copy, mexico, 'trade'));
+  assert.equal(S.income(copy), 4);
+  assert.equal(S.influenceIncome(copy), 4);
+  success(S.cancelPact(copy, mexico));
+  assert.equal(S.income(copy), 2);
+  assert.equal(S.influenceIncome(copy), 3);
+  resume(copy);
+});
+
+test('training requires the right facility, an idle counter lowers the quote, and the reward cannot be farmed', () => {
+  const s = S.create(us);
+  for (const type of Object.keys(S.TROOPS)) {
+    const r = S.TROOPS[type];
+    assert.ok(Object.hasOwn(S.TROOPS, r.beats));
+    assert.equal(S.canTrain(s, us, type).ok, !r.requires);
+    assert.equal(S.canTrain(s, mexico, type).ok, false);
+  }
+  assert.equal(S.train(s, us, 'constructor').ok, false);
+  const rival = s.factions.find((f) => f.id && S.matchup(s, f.home).counter === 'ship');
+  assert.ok(rival);
+  const before = S.matchup(s, rival.home);
+  assert.equal(before.matched, false);
+  success(S.build(s, us, 'harbor'));
+  success(S.tick(s, 7));
+  const after = S.matchup(s, rival.home);
+  assert.equal(after.support, 1);
+  assert.equal(after.cost, before.cost - 4);
+  assert.equal(after.matched, true);
+  assert.equal(S.TROOPS[after.counter].beats, after.focus);
+  success(S.train(s, us, 'ship'));
+  const low = resume(s);
+  assert.equal(S.train(s, us, 'ship').ok, false);
+  assert.deepEqual(s, low);
+  const oldPressure = S.matchup(s, rival.home).pressure;
+  success(S.tick(s, 30));
+  const stronger = S.matchup(s, rival.home);
+  assert.ok(stronger.pressure > oldPressure);
+  assert.equal(stronger.support, Math.min(2, stronger.pressure));
+  const cost = S.TROOPS.ship.cost;
+  const points = s.points;
+  const reward = S.goals(s).find((g) => g.name === 'New recruits');
+  success(S.train(s, us, 'ship'));
+  assert.equal(s.points, points - cost + reward.points);
+  success(S.train(s, us, 'ship'));
+  assert.equal(s.points, points - 2 * cost + reward.points);
+  assert.equal(s.medals.filter((m) => m === reward.name).length, 1);
+  const copy = resume(s);
+  assert.equal(S.goals(copy).find((g) => g.name === reward.name).done, true);
+});
+
+test('legacy saves gain a new economy once and validating them never changes the original record', () => {
+  const s = S.create(mexico);
+  success(S.launch(s, [id('GTM'), id('BLZ')], 'previous-id'));
+  for (const k of ['influence', 'policy', 'policyUntil', 'trained']) delete s[k];
+  s.medals = ['First expansion'];
+  const copy = resume(s);
+  assert.deepEqual(s, copy);
+  S.upgrade(s);
+  assert.ok(S.valid(s));
+  assert.equal(s.policy, 'growth');
+  assert.equal(s.trained, 0);
+  assert.deepEqual(s.rounds, ['previous-id']);
+  assert.ok(s.medals.includes('New borders'));
+  const again = resume(s);
+  S.upgrade(s);
+  assert.deepEqual(s, again);
+  for (const change of [
+    { influence: -1 },
+    { influence: S.influenceCap(s) + 1 },
+    { policy: '__proto__' },
+    { trained: 1.5 },
+    { policyUntil: s.day + 11 },
+    { policy: undefined },
+  ])
+    assert.equal(S.valid({ ...s, ...change }), false);
+});
+
+test('an alternate board supports an additional country, with independent route and save validation', () => {
+  const base = require('../web/campaign-data.js');
+  const capitals = require('../web/capitals.js');
+  const extra = NATIONS.length;
+  const countries = NATIONS.map((n) => (n.id === mexico ? { ...n, neighbors: [...n.neighbors, extra] } : n));
+  countries.push({
+    ...NATIONS[mexico],
+    name: 'New coast',
+    code: 'ZZZ',
+    id: extra,
+    custom: true,
+    color: '#01abcd',
+    neighbors: [mexico],
+    seaNeighbors: [],
+  });
+  const rules = S.forBoard(
+    { ...base, NATIONS: countries },
+    {
+      ...capitals,
+      get: (i) => (i === extra ? { name: 'West shore', x: 0, y: 0 } : capitals.get(i)),
+    },
+  );
+  const s = rules.create(extra);
+  assert.equal(rules.capital(s, extra).name, 'West shore');
+  assert.equal(s.factions[0].color, '#01abcd');
+  assert.deepEqual(rules.frontier(s), [mexico]);
+  assert.equal(rules.goals(s).at(-1).target, extra + 1);
+  success(rules.launch(s, [mexico], 'custom'));
+  success(rules.tick(s, 12));
+  assert.ok(rules.valid(s));
+  assert.equal(S.valid(s), false);
+  assert.equal(rules.valid(S.create(mexico)), false);
+  assert.equal(NATIONS.length, extra);
+});
+
+test('rival empires specialize, grow and win the race in a passive world, with personalities varying by seed', () => {
+  const winners = new Set();
+  for (const seed of [41, 42, 43]) {
+    const s = S.create(mexico, seed);
+    success(S.tick(s, 180));
+    assert.ok(s.winner > 0);
+    assert.equal(s.owners[s.home], 0);
+    const lead = s.owners.indexOf(s.winner);
+    assert.equal(S.matchup(s, lead).pressure, 4);
+    winners.add(s.winner);
+    resume(s);
+  }
+  assert.ok(winners.size > 1);
+});
+
 test('economy honors affordability, queues, refunds and actual completion effects', () => {
   const s = S.create(mexico);
   assert.equal(S.income(s), 2);
   assert.equal(S.build(s, us, 'city').ok, false);
   assert.equal(S.build(s, mexico, 'toString').ok, false);
   success(S.build(s, mexico, 'industry'));
-  assert.equal(S.build(s, mexico, 'city').ok, false);
+  assert.equal(S.build(s, mexico, 'industry').ok, false);
+  assert.equal(S.canBuild(s, mexico, 'city').ok, true);
   success(S.cancelBuild(s, mexico));
   assert.equal(s.points, 60);
   success(S.build(s, mexico, 'industry'));
@@ -201,7 +380,8 @@ test('simulation deterministic through reload and an entire victory campaign pas
       if (!choices.length) break;
       route.push(choices[0]);
     }
-    success(S.launch(s, route, i));
+    const plan = success(S.preview(s, route));
+    if (plan.affordable) success(S.launch(s, route, i));
     const copy = resume(s);
     success(S.tick(s, 4));
     for (let day = 0; day < 4; day++) success(S.tick(copy));
@@ -211,5 +391,11 @@ test('simulation deterministic through reload and an entire victory campaign pas
   assert.equal(s.winner, 0);
   assert.equal(s.victory, true);
   assert.ok(s.medals.includes('United world'));
+  assert.ok(S.goals(s).find((g) => g.name === 'Partners').done);
+  for (let i = 0; i < 5; i++) success(S.build(s, i, 'city'));
+  success(S.train(s, s.home, 'infantry'));
+  success(S.train(s, s.home, 'infantry'));
+  success(S.tick(s, 5));
+  assert.ok(S.goals(s).every((g) => g.done));
   assert.ok(S.valid(s));
 });

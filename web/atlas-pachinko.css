@@ -1,0 +1,193 @@
+#sheet .pachinko {
+  container-type: inline-size;
+}
+#sheet .pk-machine {
+  display: grid;
+  grid-template-columns: minmax(0, 450px) minmax(170px, 1fr);
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+#sheet .pachinko canvas {
+  display: block;
+  width: 100%;
+  max-width: min(450px, 68dvh);
+  height: auto;
+  aspect-ratio: 450/454;
+  touch-action: none;
+  cursor: crosshair;
+  margin-inline: auto;
+  border-radius: 13px;
+  box-shadow:
+    0 0 0 2px #ffce78,
+    0 5px 15px #020e2390;
+}
+#sheet .pachinko canvas:focus-visible {
+  outline: 3px solid #8dffe7;
+  outline-offset: 3px;
+}
+#sheet .pk-side {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+#sheet .pk-score,
+#sheet .pk-stock {
+  display: grid;
+  gap: 8px;
+  border-radius: 10px;
+  background: #1a3449;
+  border: 1px solid #80b7cb43;
+  padding: 12px;
+}
+#sheet .pk-score {
+  background: linear-gradient(125deg, #3d3457, #302a42);
+  border-color: #ffce7870;
+}
+#sheet .pk-label {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  color: #e6e5f8;
+}
+#sheet .pk-label b {
+  color: #fff;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#sheet .pk-meter {
+  height: 10px;
+  border-radius: 6px;
+  background: #171628;
+  overflow: hidden;
+}
+#sheet .pk-meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff8a54, #ffda64);
+  border-radius: inherit;
+}
+#sheet .pk-prize {
+  color: #ffda89;
+  font-size: 14px;
+}
+#sheet .pk-prize b {
+  font-size: 21px;
+  font-weight: 900;
+}
+#sheet .pk-balls {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+}
+#sheet .pk-balls i {
+  display: block;
+  width: 17px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 26%, #fff, #eeffff 28%, #aac6eb 70%, #6fa0d2);
+  box-shadow: 0 2px 2px #05132d;
+}
+#sheet .pk-balls .pk-used {
+  background: #102437;
+  box-shadow: inset 0 0 0 1px #7299ae63;
+}
+#sheet .pk-help {
+  display: grid;
+  gap: 13px;
+  line-height: 1.5;
+  font-size: 13px;
+  color: #deedf4;
+}
+#sheet .pk-help div {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+#sheet .pk-help i {
+  background: #ffce62;
+  color: #693412;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font:
+    900 17px/24px Manrope,
+    sans-serif;
+  font-style: normal;
+  text-align: center;
+  flex: none;
+}
+#sheet .pk-help div:last-child i {
+  font-size: 13px;
+  background: #b33271;
+  color: #fff;
+  border: 2px solid #ffcf84;
+  line-height: 20px;
+  border-radius: 4px 4px 8px 8px;
+}
+#sheet .pk-actions {
+  display: grid;
+  text-align: center;
+  gap: 8px;
+  font-weight: 700;
+}
+#sheet .pk-message {
+  color: #9decdf;
+  font-size: 13px;
+}
+#sheet .pk-launch {
+  min-height: 43px;
+}
+#sheet .pk-actions small {
+  font-size: 11.5px;
+}
+@container (max-width: 570px) {
+  #sheet .pk-machine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #sheet .pk-side {
+    display: contents;
+  }
+  #sheet .pachinko canvas {
+    max-width: min(450px, 55dvh);
+  }
+  #sheet .pk-score {
+    grid-row: 1;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 7px 10px;
+    gap: 5px 14px;
+  }
+  #sheet .pk-prize {
+    font-size: 12px;
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  #sheet .pk-prize b {
+    font-size: 15px;
+  }
+  #sheet .pk-stock {
+    padding: 6px 10px;
+    grid-template-columns: 0.95fr 1.2fr;
+    align-items: center;
+  }
+  #sheet .pk-help {
+    display: flex;
+    gap: 9px;
+    font-size: 11px;
+  }
+  #sheet .pk-help div {
+    flex: 1;
+  }
+  #sheet .pk-actions {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  #sheet .pk-actions small {
+    display: none;
+  }
+}

@@ -1,0 +1,502 @@
+#sheet:has(.defense) {
+  width: min(950px, 96vw);
+  max-height: 94dvh;
+}
+#sheet .content:has(.defense) {
+  padding: 0;
+}
+#sheet .defense {
+  font-size: 14px;
+}
+#sheet .d-totals {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 15px 22px;
+  background: #10202f;
+  border-bottom: 1px solid var(--line);
+}
+#sheet .d-totals > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+#sheet .d-totals span {
+  font-size: 10.5px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+#sheet .d-totals b {
+  font-size: 17px;
+  color: #f8d594;
+}
+#game .d-swatch {
+  width: 11px;
+  height: 11px;
+  display: inline-block;
+  margin-right: 7px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #ffffff4d;
+}
+#sheet .d-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+#sheet .d-right,
+#sheet .d-left {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  padding: 16px 20px;
+}
+#sheet .d-left {
+  max-height: clamp(310px, 66dvh, 535px);
+}
+#sheet .d-tabs {
+  gap: 3px;
+  justify-content: start;
+  padding: 3px;
+  border-radius: 7px;
+  background: #0a1a26;
+}
+#sheet .d-tabs button {
+  flex: 1;
+  min-height: 32px;
+  padding: 5px;
+  font-size: 13px;
+}
+#sheet .d-list {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#sheet .d-item {
+  display: flex;
+  align-items: center;
+  padding: 9px 8px 9px 12px;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  margin-bottom: 6px;
+  background: #1a3446;
+  border-left: 3px solid var(--brass);
+}
+#sheet .d-item > span {
+  flex: 1;
+}
+#sheet .d-item b,
+#sheet .d-item small {
+  display: block;
+}
+#sheet .d-item small {
+  margin-top: 3px;
+}
+#sheet .d-item strong {
+  font-size: 12px;
+  color: #c2d3dd;
+}
+#sheet .d-item svg {
+  width: 15px;
+}
+#sheet .d-item.danger {
+  border-color: #eb716c;
+  color: #ffb9aa;
+}
+#sheet .d-item.danger strong {
+  color: #ffb9aa;
+}
+#sheet .d-item.safe {
+  border-color: #36b69a;
+}
+#sheet .d-item.coming {
+  border-color: #62ace9;
+}
+#sheet .d-item.gap {
+  border-color: #ef993f;
+}
+#sheet .d-item:hover {
+  background: #25485f;
+}
+#sheet .d-footer {
+  margin-top: auto;
+}
+#sheet .d-right {
+  background: #142c3d;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: clamp(310px, 66dvh, 535px);
+}
+#sheet .d-routes {
+  margin: 8px 0 12px;
+  max-height: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#sheet .d-routes > div {
+  display: grid;
+  grid-template-columns: 1fr 1.9fr auto;
+  gap: 10px;
+  font-size: 12.5px;
+  align-items: center;
+  border-top: 1px solid #ffffff1a;
+  padding: 7px 1px;
+}
+#sheet .d-routes > div span:first-child {
+  color: var(--muted);
+}
+#sheet .d-right .full + small {
+  display: block;
+  margin-top: 7px;
+  line-height: 1.4;
+}
+#sheet .d-priority {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+#sheet .d-priority p {
+  margin: 5px 0 9px;
+  font-size: 13px;
+}
+#sheet .d-priority button {
+  background: #1d4053;
+}
+#sheet .d-train {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#sheet .d-train button {
+  font-size: 13px;
+  flex: 1 0 auto;
+}
+#game .coverage-link {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 7px;
+  border-top: 1px solid var(--line);
+  padding: 7px 9px;
+  font-size: 12px;
+  color: #a9e4e2;
+}
+#game .coverage-link svg {
+  width: 15px;
+  height: 15px;
+}
+#game .coverage-link.danger {
+  color: #ffb7a6;
+}
+#game .coverage-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game .defense-key {
+  padding: 10px 12px;
+  margin-bottom: 13px;
+  border-radius: 7px;
+  background: #172f42;
+  font-size: 12px;
+}
+#game .defense-key .row {
+  gap: 5px 12px;
+  margin-bottom: 9px;
+}
+#game .defense-key .d-swatch {
+  height: 8px;
+  width: 8px;
+}
+#game .pocket-note {
+  padding: 10px 12px;
+  border: 1px solid #d5ba8452;
+  border-radius: 7px;
+  background: #ffd97d0e;
+  font-size: 13px;
+  margin-bottom: 11px;
+}
+#game .pocket-note p {
+  margin: 4px 0;
+}
+#game .pocket-note .meter {
+  margin: 7px 0;
+}
+#game #dispatch-alert {
+  position: absolute;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(435px, 43vw);
+  display: flex;
+  align-items: center;
+  z-index: 4;
+  background: #112b3bf7;
+  border: 1px solid #ffcf8ea6;
+  padding: 5px;
+}
+#game #dispatch-alert .summary {
+  text-align: left;
+  flex: 1;
+  justify-content: start;
+  font-size: 13px;
+}
+#game #dispatch-alert .summary svg {
+  color: var(--brass);
+  flex: none;
+}
+#game #dispatch-alert small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+#game:has(#dispatch-alert:not([hidden])) #toast {
+  display: none;
+}
+#game .action-tip {
+  margin: 12px 0;
+}
+#game.started #layers button {
+  padding-inline: 8px;
+}
+@media (max-width: 1470px) and (min-width: 1221px) {
+  #game.started #layers {
+    left: 55%;
+  }
+  #game.started #layers button {
+    padding-inline: 6px;
+  }
+  #game.started #layers button[data-act='layer:Economy']:not(.active) span,
+  #game.started #layers button[data-act='layer:Diplomacy']:not(.active) span {
+    display: none;
+  }
+}
+@media (min-width: 955px) {
+  #game.started #layers button[data-act='layer:Defense'] span {
+    display: inline;
+  }
+}
+@media (max-width: 1140px) {
+  #game #dispatch-alert {
+    left: 60%;
+  }
+}
+@media (max-width: 760px) {
+  #sheet .d-columns {
+    grid-template-columns: 1fr;
+  }
+  #sheet .d-left,
+  #sheet .d-right {
+    padding: 12px;
+    max-height: none;
+  }
+  #sheet .d-list {
+    max-height: 180px;
+    flex: auto;
+  }
+  #sheet .d-totals {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #game #dispatch-alert {
+    width: 92vw;
+    left: 50%;
+    top: 54px;
+  }
+  #game.started #layers button {
+    padding-inline: 5px;
+  }
+}
+
+#sheet .d-standing {
+  flex-shrink: 0;
+  padding: 11px 14px;
+  border-color: #60c8bc66;
+  color: #9be8dc;
+  text-align: left;
+  background: #20464b;
+  gap: 12px;
+}
+#sheet .d-standing span,
+#sheet .d-squad span {
+  flex: 1;
+  min-width: 0;
+}
+#sheet .d-standing small,
+#sheet .d-squad small {
+  margin-top: 2px;
+  display: block;
+  font-weight: 600;
+}
+#sheet:has(.standing) {
+  width: min(810px, 95vw);
+  max-height: 94dvh;
+}
+#sheet .content:has(.standing) {
+  padding: 0;
+}
+#sheet .standing {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.64fr) minmax(0, 1fr);
+  font-size: 14px;
+}
+#sheet .d-groups,
+#sheet .d-planner,
+#sheet .d-commit,
+#sheet .d-squads {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+#sheet .d-groups,
+#sheet .d-planner {
+  padding: 19px;
+  max-height: calc(94dvh - 72px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#sheet .d-groups {
+  background: #0c1f2d;
+  border-right: 1px solid var(--line);
+}
+#sheet .d-groups > button {
+  font-size: 13px;
+  flex-shrink: 0;
+  margin: 0;
+}
+#sheet .d-squads {
+  flex: 1;
+  overflow: auto;
+  min-height: 116px;
+  gap: 7px;
+  scrollbar-width: thin;
+}
+#sheet .d-squad {
+  text-align: left;
+  padding: 11px;
+  background: #172e40;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  gap: 12px;
+}
+#sheet .d-squad[aria-pressed='true'] {
+  color: #ffe2a5;
+  background: #30414b;
+  border-color: #ffc77899;
+}
+#sheet .d-squad svg {
+  color: #91ddd3;
+}
+#sheet .d-planner select,
+#sheet .d-planner input {
+  width: 100%;
+}
+#sheet .d-planner small {
+  line-height: 1.5;
+  font-size: 12.5px;
+}
+#sheet .d-planner .d-tabs button {
+  white-space: nowrap;
+}
+#sheet .d-plan {
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+  font-size: 13px;
+}
+#sheet .d-plan p {
+  margin: 4px 0 0;
+}
+#sheet .d-plan .d-routes {
+  margin-bottom: 0;
+}
+#sheet .d-posts {
+  margin: 6px 0;
+  max-height: 112px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#sheet .d-post {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1a3546;
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin-bottom: 3px;
+}
+#sheet .d-post .flag {
+  width: 24px;
+  height: 16px;
+}
+#sheet .d-post b {
+  flex: 1;
+}
+#sheet .d-commit {
+  margin-top: auto;
+}
+#sheet .rival-level {
+  border: 1px solid #89b6b64a;
+  border-radius: 8px;
+  background: #193547;
+  padding: 13px 16px;
+  margin-bottom: 10px;
+}
+#sheet .rival-level label,
+#sheet #rival-name {
+  font-weight: 850;
+  font-size: 16px;
+}
+#sheet #rival-level {
+  display: block;
+  background: transparent;
+  accent-color: #ffd48a;
+  width: calc(80% + 14px);
+  padding: 0;
+  margin: 8px auto 0;
+  height: 22px;
+  cursor: pointer;
+}
+#sheet .level-labels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#sheet .level-labels button {
+  transition: none;
+  font-size: 12px;
+  padding: 3px 0;
+  min-height: 27px;
+}
+#sheet .rival-level p {
+  font-size: 13px;
+  margin: 8px 0 4px;
+  line-height: 1.5;
+}
+#sheet .rival-level small {
+  font-size: 12px;
+}
+@media (max-width: 690px) {
+  #sheet .standing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #sheet .d-planner,
+  #sheet .d-groups {
+    max-height: none;
+    padding: 12px;
+  }
+  #sheet .d-squads {
+    flex: none;
+    max-height: 150px;
+    min-height: 0;
+  }
+  #sheet .d-tabs button {
+    font-size: 12px;
+  }
+  #sheet .level-labels button {
+    font-size: 11px;
+  }
+  #sheet .rival-level {
+    padding: 10px;
+  }
+}

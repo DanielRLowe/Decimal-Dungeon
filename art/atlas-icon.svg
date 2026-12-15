@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="-512 -512 1024 1024">
+  <defs>
+    <linearGradient id="case" x2="0.2" y2="1">
+      <stop stop-color="#386479"/><stop offset=".4" stop-color="#153546"/><stop offset="1" stop-color="#061727"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".25" y1="0" x2=".68" y2="1">
+      <stop stop-color="#fff8c3"/><stop offset=".29" stop-color="#f8bf5c"/><stop offset=".51" stop-color="#b76721"/>
+      <stop offset=".75" stop-color="#ffda80"/><stop offset="1" stop-color="#bf782b"/>
+    </linearGradient>
+    <radialGradient id="ocean" cx=".32" cy=".21" r=".85">
+      <stop stop-color="#42dace"/><stop offset=".45" stop-color="#098692"/>
+      <stop offset=".81" stop-color="#0c4c6b"/><stop offset="1" stop-color="#072d4c"/>
+    </radialGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2=".6">
+      <stop stop-color="#ffcb66"/><stop offset="1" stop-color="#fffbc9"/>
+    </linearGradient>
+    <linearGradient id="dark" x1=".4" y1="0" x2=".75" y2="1">
+      <stop stop-color="#ffcd69"/><stop offset=".6" stop-color="#e58e2a"/><stop offset="1" stop-color="#aa531b"/>
+    </linearGradient>
+    <radialGradient id="gem" cx=".32" cy=".24" r=".8">
+      <stop stop-color="#9efff7"/><stop offset=".42" stop-color="#20cec9"/><stop offset="1" stop-color="#00697e"/>
+    </radialGradient>
+    <g id="ticks" stroke="#ffdc97" stroke-linecap="round">
+      <path d="M0 -350v20" stroke-width="10"/>
+      <path d="M0 -350v10" stroke-width="6" transform="rotate(7.5)"/>
+      <path d="M0 -350v10" stroke-width="6" transform="rotate(15)"/>
+      <path d="M0 -350v10" stroke-width="6" transform="rotate(22.5)"/>
+      <path d="M0 -350v10" stroke-width="6" transform="rotate(30)"/>
+      <path d="M0 -350v10" stroke-width="6" transform="rotate(37.5)"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#ticks"/><use xlink:href="#ticks" transform="rotate(45)"/>
+    </g>
+    <g id="spoke" stroke-linejoin="round">
+      <path d="M0 -419L89 -89L0 0L-89 -89Z" stroke="#472b1c" stroke-width="18" fill="#ffe7a1"/>
+      <path d="M0 -419L0 0L-89 -89Z" fill="url(#light)"/>
+      <path d="M0 -419L89 -89L0 0Z" fill="url(#dark)"/>
+      <path d="M0 -419L89 -89L0 0L-89 -89Z" fill="none" stroke="#ffe7a1" stroke-width="6"/>
+    </g>
+    <g id="rose">
+      <use xlink:href="#spoke"/><use xlink:href="#spoke" transform="rotate(90)"/>
+      <use xlink:href="#spoke" transform="rotate(180)"/><use xlink:href="#spoke" transform="rotate(270)"/>
+    </g>
+  </defs>
+  <rect x="-440" y="-430" width="880" height="880" rx="202" fill="#020d1e" opacity=".35"/>
+  <rect x="-440" y="-440" width="880" height="880" rx="202" fill="url(#case)" stroke="#0c2435" stroke-width="5"/>
+  <rect x="-433" y="-433" width="866" height="866" rx="197" fill="none" stroke="#95cdce" stroke-width="5" opacity=".45"/>
+  <circle cy="10" r="398" fill="#031325" opacity=".62"/>
+  <circle r="389" fill="#0b273b" stroke="url(#gold)" stroke-width="26"/>
+  <circle r="370" fill="none" stroke="#f4ba66" stroke-width="4"/>
+  <use xlink:href="#quarter"/><use xlink:href="#quarter" transform="rotate(90)"/>
+  <use xlink:href="#quarter" transform="rotate(180)"/><use xlink:href="#quarter" transform="rotate(270)"/>
+  <circle r="318" fill="url(#ocean)" stroke="url(#gold)" stroke-width="9"/>
+  <g fill="none" stroke="#83ece4" stroke-width="6" opacity=".47">
+    <ellipse rx="218" ry="311"/><ellipse rx="112" ry="311"/>
+    <path d="M-267 -162Q0 -57 267 -162M-267 162Q0 57 267 162M-180 -258Q0 -194 180 -258M-180 258Q0 194 180 258"/>
+  </g>
+  <use xlink:href="#rose" transform="rotate(45) scale(.655)"/>
+  <use xlink:href="#rose"/>
+  <circle r="85" fill="#522e17"/>
+  <circle r="78" fill="url(#gold)"/>
+  <circle r="58" fill="#092436"/>
+  <circle r="47" fill="url(#gem)"/>
+  <circle cx="-13" cy="-17" r="12" fill="#efffff" opacity=".85"/>
+</svg>

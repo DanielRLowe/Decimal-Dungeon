@@ -1,0 +1,265 @@
+/* Keep the campaign buttons in reach even when all six projects are built. */
+#panel .facility-strip {
+  margin: 0 0 10px;
+  border-block: 1px solid var(--line);
+  padding: 3px 0 7px;
+}
+#panel .facility-strip > button {
+  padding-inline: 0;
+  justify-content: start;
+}
+#panel .facility-strip small {
+  margin-left: auto;
+}
+#panel .facility-strip-icons {
+  display: flex;
+  gap: 4px;
+}
+#panel .facility-badge {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  justify-content: start;
+  gap: 6px;
+  padding: 2px;
+  text-align: left;
+  border-radius: 7px;
+}
+#panel .facility-tile {
+  position: relative;
+  flex: none;
+}
+#panel .facility-tile i {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: #0a2130;
+  background: #ffda88;
+  box-shadow: 0 0 0 1px #112330;
+}
+#panel .facility-tile svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5px;
+}
+#panel .facility-icon {
+  display: block;
+  width: 31px;
+  height: 31px;
+}
+#panel .facility-actions {
+  margin: -6px 0 8px;
+}
+#panel .facility-actions .textlink {
+  padding-inline: 0;
+}
+#panel .facility-actions .secondary {
+  font-size: 13px;
+  padding: 6px 9px;
+  min-height: 32px;
+}
+#panel .facility-local,
+#panel .facility-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 5px;
+}
+#panel .facility-local .facility-badge {
+  background: #0b1d2c99;
+  padding: 5px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+#panel .facility-local .facility-badge.pending {
+  border-color: #f8bc6573;
+  background: #66452247;
+}
+#panel .facility-local .facility-badge small {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  color: #99decf;
+}
+#panel .facility-local .pending small {
+  color: var(--brass);
+}
+#panel .facility-heading {
+  border-top: 1px solid var(--line);
+  margin: 11px 0 6px;
+  padding-top: 9px;
+}
+#panel .facility-filter {
+  padding: 4px 6px;
+  min-height: 31px;
+  gap: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#panel .facility-filter .facility-icon {
+  height: 25px;
+  width: 25px;
+}
+#panel .facility-filter b {
+  margin-left: auto;
+  color: #b7dde4;
+}
+#panel .facility-heading .facility-filter {
+  padding: 4px 11px;
+  min-height: 28px;
+  gap: 8px;
+}
+#panel .facility-filter.active {
+  box-shadow: inset 0 0 0 1px #ffda8799;
+  background: #654f343f;
+}
+#panel .facility-filter.active b {
+  color: #ffdc9c;
+}
+#panel .facility-location {
+  width: 100%;
+  justify-content: start;
+  font-size: 13px;
+  text-align: left;
+  padding: 7px;
+  border-bottom: 1px solid var(--line);
+}
+#panel .facility-location .flag {
+  width: 24px;
+  height: 16px;
+}
+#panel .facility-location small {
+  margin-left: auto;
+  flex: none;
+  font-weight: 650;
+}
+#panel .facility-location svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brass);
+}
+@media (max-width: 1150px) {
+  #panel .facility-filter {
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  #panel .facility-filter .facility-icon {
+    width: 22px;
+    height: 22px;
+  }
+  #panel .facility-strip-icons {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #panel .facility-icon {
+    width: 27px;
+    height: 27px;
+  }
+  #panel .facility-local .facility-badge {
+    padding: 4px;
+    gap: 4px;
+  }
+}
+@media (max-height: 785px) {
+  #panel .facility-local .facility-badge {
+    padding: 2px 4px;
+  }
+  #panel .facility-heading {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+}
+@media (min-width: 955px) {
+  #game.started #layers button[data-act='layer:Buildings'] span {
+    display: inline;
+  }
+}
+@media (min-width: 1221px) and (max-width: 1350px) {
+  #game.started #layers button[data-act='layer:Terrain']:not(.active) span {
+    display: none;
+  }
+}
+
+#panel .facility-badge.missing .facility-icon {
+  filter: grayscale(1) brightness(0.82);
+}
+#panel .facility-badge.missing .facility-tile i {
+  background: #c1d2da;
+}
+#panel .facility-badge.missing:hover .facility-tile i,
+#panel .facility-badge.missing:focus-visible .facility-tile i {
+  background: #ffeeae;
+}
+#panel .facility-local .missing small {
+  color: var(--muted);
+}
+#panel .facility-local .facility-badge.missing {
+  border-style: dashed;
+  color: #c9d9e2;
+}
+:is(#panel, #sheet, #local-atlas) .building-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 8px;
+}
+#panel .facility-strip .building-meter {
+  margin: 5px 0 0;
+}
+#sheet .building-meter {
+  margin-block: 9px 16px;
+  gap: 10px;
+  font-size: 13px;
+}
+:is(#sheet, #panel, #local-atlas) .building-meter b {
+  color: var(--ink);
+}
+:is(#sheet, #panel, #local-atlas) .material-track {
+  height: 6px;
+  flex: 1;
+  min-width: 25px;
+  border-radius: 4px;
+  background: #051725;
+  overflow: hidden;
+}
+:is(#sheet, #panel, #local-atlas) .material-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #53b9b2, #8edecf);
+}
+:is(#sheet, #panel, #local-atlas) .building-slots {
+  border-left: 1px solid var(--line);
+  padding-left: 7px;
+  flex: none;
+}
+:is(#sheet, #panel, #local-atlas) .full-slots {
+  color: var(--brass);
+}
+@media (max-height: 785px) {
+  #panel .facility-strip {
+    padding-block: 0 5px;
+    margin-bottom: 7px;
+  }
+  #panel .facility-strip .building-meter {
+    margin-top: 2px;
+  }
+  #panel .facility-actions {
+    margin-bottom: 5px;
+  }
+  #panel .facility-strip-icons .facility-icon {
+    width: 28px;
+    height: 28px;
+  }
+}

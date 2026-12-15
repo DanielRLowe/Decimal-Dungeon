@@ -1,0 +1,161 @@
+#sheet:has(.training) {
+  width: min(730px, 96vw);
+  max-height: 94dvh;
+}
+#sheet:has(.training) .heading {
+  padding-block: 11px;
+}
+#sheet .content:has(.training) {
+  padding: 15px 20px 10px;
+}
+#sheet .training {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#sheet .train-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+#sheet .train-fields :is(label, select) {
+  min-width: 0;
+  width: 100%;
+}
+#sheet .train-fields label {
+  color: var(--muted);
+  font-size: 13px;
+}
+#sheet .train-fields select {
+  color: var(--ink);
+  font-size: 14px;
+  padding-block: 8px;
+}
+#sheet .train-kinds {
+  display: grid;
+  gap: 7px;
+}
+#sheet .train-budget,
+#sheet .train-checkout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+}
+#sheet .train-budget b,
+#sheet .train-price {
+  color: var(--brass);
+}
+#sheet .train-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 57px 242px;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px 6px 6px;
+  background: #192f40;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#sheet .train-row.training-selected {
+  background: #1b3946;
+  border-color: #77c8bd;
+}
+#sheet .train-row .piece {
+  width: 52px;
+  height: 52px;
+}
+#sheet .train-kind small + small,
+#sheet .train-price small,
+#sheet .train-checkout small {
+  display: block;
+}
+#sheet .train-price {
+  font-weight: 800;
+  text-align: center;
+}
+#sheet .train-price svg {
+  width: 16px;
+}
+#sheet .train-requirement {
+  text-align: right;
+  padding-right: 5px;
+}
+#sheet .train-row:has(.train-step[hidden]) .piece {
+  filter: grayscale(0.75);
+  opacity: 0.72;
+}
+#sheet .train-step {
+  display: grid;
+  grid-template-columns: 35px 52px 35px 42px 54px;
+  gap: 6px;
+  align-items: center;
+}
+#sheet .train-step :is(button, input) {
+  min-height: 36px;
+  padding: 5px 2px;
+  font-size: 13px;
+}
+#sheet .train-step input {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: center;
+}
+#sheet .train-step button:last-child {
+  color: #9bded6;
+}
+#sheet .train-checkout {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#sheet .train-checkout > div {
+  flex: 1;
+  min-width: 155px;
+}
+#sheet .train-checkout small {
+  margin-top: 3px;
+}
+#sheet #train-confirm {
+  min-width: 173px;
+}
+#sheet .training .textlink {
+  margin: 0;
+  padding: 0;
+  min-height: 27px;
+}
+@media (max-width: 660px) {
+  #sheet .train-row {
+    grid-template-columns: 46px minmax(0, 1fr) 45px;
+    padding: 8px;
+    gap: 6px;
+  }
+  #sheet .train-row .piece {
+    width: 46px;
+    height: 46px;
+  }
+  #sheet :is(.train-step, .train-requirement) {
+    grid-column: 1/-1;
+    justify-content: center;
+    text-align: center;
+  }
+  #sheet .train-checkout {
+    background: #102332;
+    position: sticky;
+    bottom: 0;
+    padding-block: 8px;
+  }
+  #sheet .content:has(.training) {
+    padding-inline: 10px;
+  }
+  #sheet .train-budget small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 410px) {
+  #sheet #train-confirm {
+    width: 100%;
+  }
+}

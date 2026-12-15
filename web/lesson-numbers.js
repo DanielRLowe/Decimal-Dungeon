@@ -197,16 +197,16 @@
     });
 
   lesson('whole-multiply','Multiply with partial products',NBT,['5.NBT.B.5'],
-    'Split one factor into hundreds, tens, and ones. Each partial product counts a different part of the same rectangle. Add the parts.',
-    ['For 236 × 14, split 14 into 10 and 4.',
-     'The 10-column strip has 236 × 10 = 2,360 squares. The 4-column strip has 236 × 4 = 944 squares.',
-     'The entire rectangle has 2,360 + 944 = 3,304 squares.'],
+    'Split the bottom number into hundreds, tens and ones. Multiply each part from right to left. Add the rows to find the total.',
+    ['For 236 × 14, split 14 into 10 and 4. The tens row ends in zero, so 236 × 10 = 2,360.',
+     'For the ones row, 4 × 6 = 24. Write 4 and carry 2. Then 4 × 3 + 2 = 14. Write 4 and carry 1.',
+     'Finish with 4 × 2 + 1 = 9. The ones row is 944. Add the rows, 2,360 + 944 = 3,304.'],
     (level,i,pick)=>{
       const a=level===1?pick(12,79):level===2?pick(104,795):pick(1024,6995);
       const b=level===1?pick(2,9):pick(1,8)*10+pick(2,9)+(level===3?pick(1,6)*100:0);
       const split=level===1?a:b, other=level===1?b:a;
       const parts=[...String(split)].map((v,k,ds)=>Number(v)*10**(ds.length-k-1)).filter(Boolean);
-      return {prompt:'A rectangular mosaic has '+a+' rows and '+b+' tiles per row. How many tiles are there?',
+      return {factors:[a,b],prompt:'A rectangular mosaic has '+a+' rows and '+b+' tiles per row. How many tiles are there?',
         model:table(['Strip','Tiles in each strip'],parts.map(p=>[p+' '+(level===1?'rows':'columns'),p+' × '+other]),'One rectangle split into strips'),
         steps:[...parts.map(p=>step('How many tiles are in the '+p+'-'+(level===1?'row':'column')+' strip?',p*other,
           'Multiply '+other+' by '+p+'. A tens or hundreds strip keeps its place-value zeros.')),
