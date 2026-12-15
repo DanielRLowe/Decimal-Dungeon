@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0e1d29" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
+    />
+    <title>Atlas Command</title>
+    <link rel="stylesheet" href="atlas-ui/fonts.css" />
+    <link rel="stylesheet" href="workbench.css" />
+    <link rel="stylesheet" href="lesson-board.css" />
+    <link rel="stylesheet" href="math-paper.css" />
+    <link rel="stylesheet" href="fraction-workmat.css" />
+    <link rel="stylesheet" href="country-guide.css" />
+    <link rel="stylesheet" href="atlas-learning.css" />
+    <link rel="stylesheet" href="atlas.css" />
+    <script defer src="campaign-data.js"></script>
+    <script defer src="capitals.js"></script>
+    <script defer src="country-profiles.js"></script>
+    <script defer src="heritage-sites.js"></script>
+    <script defer src="historical-atlas.js"></script>
+    <script defer src="country-guide.js"></script>
+    <script defer src="math.js"></script>
+    <script defer src="place-value.js"></script>
+    <script defer src="lesson-numbers.js"></script>
+    <script defer src="lesson-space.js"></script>
+    <script defer src="lessons.js"></script>
+    <script defer src="math-paper.js"></script>
+    <script defer src="fraction-workmat.js"></script>
+    <script defer src="workbench.js"></script>
+    <script defer src="lesson-models.js"></script>
+    <script defer src="lesson-board.js"></script>
+    <script defer src="atlas-learning.js"></script>
+    <script defer src="strategy.js"></script>
+    <script defer src="atlas-models.js"></script>
+    <script defer src="atlas-ui/art.js"></script>
+    <script defer src="atlas-ui/game.js"></script>
+  </head>
+  <body>
+    <div id="game">
+      <header id="bar">
+        <div class="brand"><span class="seal"></span> Atlas <b>Command</b></div>
+        <div id="status"></div>
+        <nav id="actions" aria-label="Game"></nav>
+      </header>
+      <main id="map" aria-label="World strategy map">
+        <canvas id="surface"></canvas><canvas id="flat" hidden></canvas>
+        <canvas
+          id="details"
+          tabindex="0"
+          aria-label="Arrow keys pan the map. Press slash to find any country."
+        ></canvas>
+        <div id="shade"></div>
+        <div id="loader">Preparing the atlas…</div>
+        <div id="hover" hidden></div>
+        <div id="controls"></div>
+        <div id="left">
+          <div id="find" class="glass">
+            <label id="lookup"
+              ><span></span
+              ><input
+                id="search"
+                type="search"
+                placeholder="Find a country"
+                autocomplete="off"
+                aria-label="Find a country"
+                aria-controls="results"
+              /><kbd>/</kbd></label
+            >
+            <div id="results" hidden></div>
+          </div>
+          <section class="glass" id="panel" aria-label="Country actions"></section>
+        </div>
+        <div id="clock" class="glass" hidden></div>
+        <div id="route" class="glass" hidden></div>
+        <div id="layers" class="glass"></div>
+        <div id="overview" class="glass">
+          <canvas id="mini" width="320" height="173" aria-label="Overview"></canvas>
+          <div></div>
+        </div>
+        <div id="news" hidden></div>
+        <div id="toast" role="status" hidden></div>
+        <div id="celebrate" hidden></div>
+        <div id="save-error" role="alert" hidden>Saving is unavailable. Use Settings to download a backup.</div>
+      </main>
+      <dialog id="sheet"></dialog>
+      <input type="file" id="import" accept=".json,application/json" hidden />
+    </div>
+  </body>
+</html>

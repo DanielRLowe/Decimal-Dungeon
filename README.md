@@ -1,6 +1,38 @@
+# Atlas Command
+
+[Download the offline game](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Browser.zip) · [Transfer Decimal Dungeon progress](https://github.com/DanielRLowe/Decimal-Dungeon/releases/download/v2.0.0/Decimal-Dungeon-Transfer.zip)
+
+The modern strategy campaign is an offline browser game. The original Decimal Dungeon and its historical campaigns are still available below.
+
+**To play on a MacBook**, extract `Atlas-Command-Browser.zip`, put the whole **Atlas Command** folder somewhere permanent and open its top-level **index.html** in a regular Safari window. No installation or server is required. With the source checkout you can also open [web/atlas.html](web/atlas.html). Use the same file path and browser profile each time. Local files can have separate saves in different folders. Under **Settings**, use **Download backup** before moving folders or clearing browser data.
+
+![Atlas Command showing the political map and country selection](art/atlas-game.png)
+
+### First campaign
+
+Choose any of 195 countries. For a first route, search for **Mexico**, select **Lead Mexico**, then open **Build** and choose a city expansion. As the game runs, you earn development points. Press **Space** to pause. Search for Guatemala and choose **Add to route**. Add Belize and Honduras, then choose **Start briefing**. Completing one problem claims the three connected countries. Hints and retries are welcome. The game pauses during planning, math and menus. Returning to a saved world starts paused.
+
+Drag to pan, scroll or pinch to zoom and hold Shift while dragging to rotate and tilt. The globe button shows the whole world. Select your city or click a group to choose a destination. **How to play** explains agreements, challenges and the race to 25 holdings. Use **Settings → Graphics → Low** for slower devices. A flat map takes over if WebGL 2 is unavailable.
+
+### Keep existing math progress
+
+Atlas Command starts a fresh world. **Academy → Parent report & settings** displays mastery, the reason for the next problem and optional overrides. The adaptive path starts new skills at Core. Two consecutive independent solutions at the same level advance difficulty. Two assisted solutions lower it. Three independent Core or Challenge solutions earn mastery. Every fifth operation reviews a mastered topic when available.
+
+If the browser cannot find previous progress, extract `Decimal-Dungeon-Transfer.zip` and follow **Start Here.txt**. This updates only the old browser game's `Game/panels.js` in its existing folder. Export the learning file from **Parent progress report** in the old game. In Atlas Command open **Academy → Move learning progress from Decimal Dungeon** and import the file. If a PIN already exists in Atlas Command, use **Parent report & settings** to access the importer. This transfers completed problem history, the decimal workbench mode and the parent PIN verifier when no PIN is set. The old world, in-progress problems and fantasy rewards stay in Decimal Dungeon. Keep backups private.
+
+### Build and verify Atlas Command
+
+The browser edition includes prebuilt assets. To rebuild from source, run `npm ci` then `npm run package`. This creates the two ZIPs above. Runtime code is bundled into local classic scripts and does not fetch files over the network. See [the Blender guide](art/README.md) for the editable model library and regeneration instructions.
+
+Run `npm test` for the logic tests. On a development Mac with Playwright WebKit installed, run `ATLAS_WEBKIT=1 npm test` after packaging. The browser tests use isolated saves, open the ZIP contents over file URLs, block web requests and exercise the 3D and fallback maps, a complete operation, backups, lesson levels and Decimal Dungeon transfer.
+
+Map art uses [Natural Earth II shaded relief with water](https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-2/) cropped to 85° N through 67° S, [Natural Earth rivers](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) and the [GEBCO_08 elevation raster hosted by NASA](https://portal.nccs.nasa.gov/datashare/g6dev/BMNG/gebco_08_rev_elev_2160x1080.png). Rebuild the rivers with `python3 scripts/atlas-rivers.py ne_50m_rivers_lake_centerlines.zip`. Heights are exaggerated for visibility. Roads, units, crossings and simulation events are illustrative. The game includes source links in country profiles and [offline third-party licenses](web/atlas-ui/licenses.txt).
+
+---
+
 # Decimal Dungeon
 
-Download the [latest release](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest).
+Download [classic Decimal Dungeon 1.11.1 for Mac, Windows or browsers](https://github.com/DanielRLowe/Decimal-Dungeon/releases/tag/v1.11.1).
 
 On **Windows 10 or 11 (x64)**, run **Decimal-Dungeon.exe**. It opens the game in your default browser. Keep the launcher window open while playing. Progress is saved in that browser profile on this computer.
 

@@ -232,7 +232,17 @@
       const book = game.lessonView(), active = book.active;
       const current = game.currentMathLesson(), lesson = root.DungeonLessons.get(current?.lessonId);
       const level = root.DungeonLessons.levels[current?.difficulty-1];
-      body.append(stats, el('h3', '', 'Current practice'),
+      const transfer = button('Export learning for Atlas Command', () => {
+        const data = {kind:'decimal-dungeon-learning',version:1,pin:s.pin,settings:{mode:s.settings.mode},
+          lessonBook:{runs:s.lessonBook.runs.map(run=>({history:run.history}))}};
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+        const link = el('a');
+        link.href = url; link.download = 'Decimal-Dungeon-learning.json';
+        body.append(link); link.click(); link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+      });
+      body.append(stats, transfer, description('This private file includes solved work, learning settings and your parent PIN verifier. Import it from Practice & progress in Atlas Command.'),
+        el('h3', '', 'Current practice'),
         el('p', 'dp-world-name', [lesson?.title || 'Math practice',level].filter(Boolean).join(' · ')));
       const tracker=root.DungeonLessons.tracker(book.sessions);
       if (level && lesson) {

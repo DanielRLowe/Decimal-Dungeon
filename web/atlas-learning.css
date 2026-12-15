@@ -1,0 +1,328 @@
+dialog.atlas-learning {
+  --al-brass: #e8c281;
+  --al-line: #374b5a;
+  --al-ink: #edf2f3;
+  --al-muted: #b2c1cf;
+  color-scheme: dark;
+  color: var(--al-ink);
+  background: #101c29;
+  padding: 0;
+  margin: auto;
+  width: min(940px, 95vw);
+  max-width: 95vw;
+  max-height: 92vh;
+  max-height: 92dvh;
+  border: 1px solid #52626d;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 28px 100px #0009;
+  font:
+    500 15px/1.5 Manrope,
+    system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.atlas-learning[open] {
+  display: flex;
+  flex-direction: column;
+}
+.atlas-learning::backdrop {
+  background: #03101bc4;
+}
+.atlas-learning * {
+  box-sizing: border-box;
+}
+.atlas-learning [hidden] {
+  display: none !important;
+}
+.atlas-learning :focus-visible {
+  outline: 2px solid #88e4d0;
+  outline-offset: 2px;
+}
+.al-header,
+.al-row,
+.al-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.al-row,
+.al-actions {
+  flex-wrap: wrap;
+  margin: 15px 0 0;
+}
+.al-header {
+  flex: none;
+  justify-content: space-between;
+  padding: 17px 25px;
+  border-bottom: 1px solid var(--al-line);
+  background: #162637;
+}
+.al-header .al-button {
+  flex: none;
+}
+.al-title,
+.al-skill {
+  color: #fbf6ea;
+  margin: 4px 0 0;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.al-title:focus {
+  outline: none;
+}
+.al-skill {
+  font-size: 19px;
+}
+.al-caption,
+.al-level {
+  color: var(--al-brass);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+}
+.al-caption {
+  overflow-wrap: anywhere;
+}
+.al-content {
+  padding: 22px 25px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.al-line {
+  margin: 7px 0;
+  color: var(--al-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.al-warning {
+  padding: 9px 25px;
+  background: #564024;
+  color: #ffe2ae;
+}
+.al-button,
+.al-input {
+  padding: 9px 13px;
+  border: 1px solid #42596d;
+  border-radius: 7px;
+  background: #1b2e40;
+  color: var(--al-ink);
+  font:
+    700 14px/1.35 Manrope,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.al-input {
+  cursor: auto;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  background: #101c29;
+}
+.al-input::placeholder {
+  color: #9cafbf;
+}
+.al-button + .al-button {
+  margin-left: 6px;
+}
+.al-primary {
+  background: var(--al-brass);
+  border-color: #efcf9e;
+  color: #14202b;
+}
+.al-button:hover {
+  border-color: var(--al-brass);
+  filter: brightness(1.1);
+}
+.al-highlight {
+  border-left: 3px solid var(--al-brass);
+  padding: 16px 20px;
+  background: #1d3041;
+}
+.al-highlight .al-line {
+  margin-bottom: 0;
+}
+.al-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #bfced9;
+  font-size: 13px;
+  font-weight: 700;
+}
+.al-count {
+  flex: 1;
+  color: #9fe1ca;
+}
+.al-list {
+  margin-top: 14px;
+}
+.al-row.al-item {
+  border-top: 1px solid var(--al-line);
+  padding: 12px 3px;
+  margin: 0;
+}
+.al-name {
+  flex: 1;
+  min-width: 120px;
+}
+.al-name small,
+.al-stats small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--al-muted);
+}
+.al-marks {
+  width: 90px;
+  text-align: right;
+  font-weight: 750;
+  color: #cedeec;
+  font-size: 14px;
+}
+.al-passed {
+  color: #9fe1ca;
+}
+.al-example,
+.al-explain {
+  padding: 9px 0;
+  font-size: 14px;
+}
+.al-example {
+  padding-top: 3px;
+  padding-bottom: 14px;
+}
+.al-example summary,
+.al-explain summary {
+  cursor: pointer;
+  color: #c3d8ea;
+  font-weight: 700;
+}
+.al-example summary {
+  color: var(--al-brass);
+}
+.al-explain {
+  border-bottom: 1px solid var(--al-line);
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.al-stats {
+  justify-content: space-evenly;
+  padding: 12px;
+  text-align: center;
+  background: #1d3041;
+}
+.al-stats strong {
+  color: var(--al-brass);
+  font-size: 22px;
+}
+.al-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.al-settings .al-field,
+.al-form .al-field {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.al-form {
+  max-width: 300px;
+  margin: 8px auto 16px;
+}
+.al-form .al-field {
+  margin-bottom: 12px;
+}
+.al-row.al-question {
+  margin-top: 0;
+}
+.al-question .al-name {
+  font-size: 17px;
+}
+.al-board .lc-board,
+.al-board .wb-shell {
+  border-radius: 9px;
+  background: #18283a;
+}
+.al-board .lc-head,
+.al-board .wb-header {
+  background: #1e3043;
+}
+.al-board .lc-head h2 {
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+.al-board .lc-submit,
+.al-board .wb-primary {
+  background: var(--al-brass);
+  border: 1px solid #efcf9e;
+}
+.al-board .lc-progress,
+.al-board .lc-eyebrow {
+  color: #a2dfcb;
+}
+.al-board .wb-book {
+  background: #152638;
+  border-color: #4b6074;
+  color: var(--al-brass);
+}
+.al-board .wb-mode {
+  font-size: 12px;
+}
+.al-board + .al-line {
+  margin-top: 13px;
+}
+@media (max-width: 720px) {
+  .al-header,
+  .al-content {
+    padding: 14px;
+  }
+  .al-header {
+    gap: 8px;
+  }
+  .al-title {
+    font-size: 19px;
+  }
+  .al-caption {
+    font-size: 10px;
+  }
+  .al-button,
+  .al-input {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  .al-settings {
+    grid-template-columns: 1fr;
+  }
+  .al-count {
+    flex-basis: 100%;
+  }
+  .al-item {
+    gap: 7px;
+  }
+  .al-item .al-name {
+    flex-basis: 100%;
+  }
+  .al-marks {
+    text-align: left;
+    flex: auto;
+  }
+  .al-header .al-button {
+    padding: 8px;
+  }
+  .al-board .wb-body,
+  .al-board .lc-body {
+    grid-template-columns: 1fr;
+  }
+}
