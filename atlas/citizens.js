@@ -8,7 +8,7 @@ const arcade = { diplomacy, supply, pachinko };
 const descriptions = {
   diplomacy: 'Higher or lower? Win 3 rounds in 30 seconds.',
   supply: 'Swap tiles to make rows of 3. Beat the 45-second clock!',
-  pachinko: 'Aim 7 balls at the stars. Catch a ball to play it again!',
+  pachinko: '8 shuffled boards. Hit 10 stars with 7 balls!',
 };
 const art = {
   diplomacy: `<g stroke="#ffdc92" stroke-width="2.5">
@@ -30,11 +30,24 @@ function mood(c) {
 function meter(c) {
   return `<span class="joy-track" role="meter" aria-label="Happiness" aria-valuenow="${c.happiness}" aria-valuemin="0" aria-valuemax="100"><i style="width:${c.happiness}%"></i></span>`;
 }
-const turns = (c) => c.unrest + (c.unrest === 1 ? ' turn' : ' turns');
-const status = (c) => (c.rebels ? 'Rebels × ' + c.rebels : c.unrest ? 'Unrest · ' + turns(c) : C.tier(c));
+const checks = (c) => c.unrest + (c.unrest === 1 ? ' check' : ' checks');
+const status = (c) =>
+  c.rebels
+    ? 'Rebels × ' + c.rebels
+    : c.unrest
+      ? (C.urgent(c) ? 'Unrest' : 'Healing') + ' · ' + checks(c)
+      : C.tier(c);
+function outlook(c) {
+  if (c.rebels) return c.defectors.length + ' switched sides';
+  if (c.happiness >= 50) return c.venue === 3 ? 'Protected even in battle' : C.venues[c.venue].name;
+  const min = Math.min(c.unrest ? 4 : 2, 50 - c.happiness),
+    max = Math.min(min + 2, 50 - c.happiness);
+  return (
+    '+' + min + (max === min ? '' : '–' + max) + ' in ' + c.moodDays + (c.moodDays === 1 ? ' day' : ' days')
+  );
+}
 const output = (c) =>
   C.rate(c) > 1 ? '+25% production' : C.rate(c) < 1 ? 'Half production' : 'Normal production';
-const until = (c) => (c.unrest ? (c.unrest - 1) * C.TURN + c.moodDays : Infinity);
 
 export function citizenUI({
   state,
@@ -66,14 +79,14 @@ export function citizenUI({
   function warning(id) {
     const count = state().units.filter((u) => !u.owner && !u.move && !u.transit && u.country === id).length;
     return count
-      ? count + (count === 1 ? ' troop here will switch sides!' : ' troops here will switch sides!')
-      : 'Any troops here when time runs out will switch sides.';
+      ? count + (count === 1 ? ' troop could switch sides.' : ' troops could switch sides.')
+      : 'Get to 40% to prevent a rebellion.';
   }
   function panel(id) {
     const c = state().countries[id];
     return `<div class="joy-panel ${mood(c)}"><div>${btn('citizens', icon('Users') + ' Happiness', 'textlink', 'See all citizens (H)')}<b>${c.happiness}% · ${status(c)}</b></div>
       ${meter(c)}
-      ${c.unrest ? '<small>' + warning(id) + '</small>' : ''}
+      ${c.unrest ? '<small>' + (C.urgent(c) ? warning(id) : 'Peace will heal unrest.') + ' ' + outlook(c) + '</small>' : ''}
       ${btn('festival:' + id, icon(c.rebels ? 'Shield' : 'Sparkles') + (c.rebels ? ' Reconquer or celebrate' : ' Boost Happiness'), 'full joy-open', c.rebels ? 'Send troops to reconquer or reach 40% happiness with a festival.' : output(c) + ' · ' + C.venues[c.venue].name + ' · Host a festival')}</div>`;
   }
   function rows(s) {
@@ -84,7 +97,8 @@ export function citizenUI({
           y = s.countries[b];
         return (
           y.rebels - x.rebels ||
-          until(x) - until(y) ||
+          Number(!!y.unrest) - Number(!!x.unrest) ||
+          (x.unrest ? C.compareNeeds(x, y) : 0) ||
           x.happiness - y.happiness ||
           name(a).localeCompare(name(b))
         );
@@ -95,24 +109,29 @@ export function citizenUI({
       sum = 0,
       gold = 0,
       unrest = 0,
+      urgent = 0,
+      healing = 0,
       rebels = 0;
     s.countries.forEach((c, i) => {
       if (s.owners[i] !== 0) return;
       count++;
       sum += c.happiness;
       if (c.rebels) rebels++;
-      else if (c.unrest) unrest++;
-      else if (c.happiness >= 80) gold++;
+      else if (c.happiness < 50) {
+        healing++;
+        if (c.unrest) unrest++;
+        if (C.urgent(c)) urgent++;
+      } else if (c.happiness >= 80) gold++;
     });
-    return { count, avg: Math.round(sum / count), gold, unrest, rebels };
+    return { count, avg: Math.round(sum / count), gold, unrest, rebels, healing, urgent };
   }
   function link() {
-    const { avg, rebels, unrest } = summary(state());
+    const { avg, rebels, unrest, urgent } = summary(state());
     return btn(
       'citizens',
-      icon(rebels || unrest ? 'TriangleAlert' : 'Users') +
-        `<span>Citizens</span><b class="end">${rebels ? rebels + ' rebelling' : unrest ? unrest + ' in unrest' : avg + '% happy'}</b>`,
-      'full rival joy-link' + (rebels || unrest ? ' urgent' : ''),
+      icon(rebels || urgent ? 'TriangleAlert' : 'Users') +
+        `<span>Citizens</span><b class="end">${rebels ? rebels + ' rebelling' : urgent ? urgent + (urgent === 1 ? ' needs help' : ' need help') : unrest ? unrest + ' healing' : avg + '% happy'}</b>`,
+      'full rival joy-link' + (rebels || urgent ? ' urgent' : ''),
       'Citizen happiness and festivals (H)',
     );
   }
@@ -147,32 +166,54 @@ export function citizenUI({
       })
       .join('');
   }
+  function peace(s, info) {
+    if (!info.unrest)
+      return `<div class="joy-peace">${icon('Shield')}<div>
+        <b>Peace keeps happiness safe</b>
+        <small>${info.healing ? info.healing + (info.healing === 1 ? ' country is' : ' countries are') + ' healing toward 50% for free.' : 'Only a battle in a country can lower its happiness.'} ${info.rebels ? 'Choose Reclaim to end a rebellion.' : 'Festivals are optional.'}</small>
+      </div></div>`;
+    const { ids, cost, total } = C.reliefPlan(s);
+    const label = !ids.length
+      ? 'Need ' + C.AID_COST + ' points'
+      : (ids.length === total ? 'Help all' : 'Help ' + ids.length) + ' · ' + cost.toLocaleString() + ' pts';
+    const advice = info.urgent
+      ? info.urgent +
+        (info.urgent === 1 ? ' country may' : ' countries may') +
+        ' need help to avoid rebellion.'
+      : 'Peace will heal this unrest for free.';
+    return `<div class="joy-peace${info.urgent ? ' caution' : ''}">${icon(info.urgent ? 'TriangleAlert' : 'Shield')}<div>
+        <b>${advice}</b>
+        <small>Back to 50% · ${C.AID_COST} points each · Most urgent first · ${s.points.toLocaleString()} available</small>
+      </div>${btn('autoFestival:relief', label, 'primary', '', !ids.length)}</div>`;
+  }
   function dashboard(tab) {
     const s = state(),
       ids = rows(s),
-      { avg, gold, rebels, unrest, count } = summary(s);
+      info = summary(s),
+      { avg, gold, rebels, unrest, count } = info;
     const regional = tab === 'regions';
     const list = regional
       ? regions(s, ids)
       : ids
           .map((i) => {
             const c = s.countries[i];
-            return `<div class="joy-row ${mood(c)}">${btn('inspect:' + i, flag(i) + html(name(i)), 'joy-name', 'Find ' + name(i) + ' on the map')}
-      <div class="joy-value"><b>${c.happiness}% · ${status(c)}</b>${meter(c)}<small>${c.rebels ? c.defectors.length + ' switched sides' : c.unrest ? until(c) + ' days left · ' + warning(i) : C.venues[c.venue].name}</small></div>
+            return `<div class="joy-row ${c.unrest && !C.urgent(c) ? 'calm' : mood(c)}">${btn('inspect:' + i, flag(i) + html(name(i)), 'joy-name', 'Find ' + name(i) + ' on the map')}
+      <div class="joy-value"><b>${c.happiness}% · ${status(c)}</b>${meter(c)}<small>${outlook(c)}${C.urgent(c) ? ' · ' + warning(i) : ''}</small></div>
       ${btn('festival:' + i, c.rebels ? 'Reclaim' : 'Boost Happiness', 'joy-open')}</div>`;
           })
           .join('');
     modal(
       'Citizen happiness',
-      `<section class="joy-content">
+      `<section class="joy-content joy-dashboard">
       <div class="joy-stats"><div>Average<b>${avg}%</b></div><div class="high">Golden Age<b>${gold}</b></div><div class="low">Unrest<b>${unrest}</b></div><div class="rebel">Rebellions<b>${rebels}</b></div></div>
+      ${peace(s, info)}
       ${count === s.owners.length ? `<div class="joy-goal">${icon('Trophy')} <b>Happy world · ${s.civic.days} days · Best ${s.civic.best}</b><small>${s.civic.best >= C.STREAK ? 'Medal earned! How long can you keep the streak?' : 'Keep every country at 40% or higher for ' + C.STREAK + ' days to win a medal.'}</small></div>` : ''}
-      <p>With ${count} ${count === 1 ? 'country' : 'countries'}, happiness drops by ${C.pressure(count)} every ${C.TURN} days. Build venues to slow it down.</p>
       <details><summary>How do I keep everyone happy?</summary>
-      <p>More land means a bigger drop. At 80% or more, gold stars mean 25% more resources and troops per point. From 40% to 79% life is normal. Below 40%, production halves. Bring happiness back to 40% within 3 turns or face rebels. All troops stationed there will join them.</p>
-      <p>Win festivals or build venues. Control a whole region to help everyone there with one game. After uniting the world, keep everyone happy for ${C.STREAK} days to earn the Happy world medal.</p></details>
+      <p>Only the country under attack loses happiness, usually 6–10 points. A peace agreement can stop the battle. A fair or stadium helps, and a park prevents the loss completely.</p>
+      <p>Every 10–14 days, countries below 50% gain 2–4 happiness. Below 40%, they gain 4–6 but produce half as much. Get back to 40% within 3 checks or troops there join a rebellion. Repeat attacks can make help necessary.</p>
+      <p>Host a festival, fly a delivery or use Help all. At 80%, earn 25% more resources and troops per point. Peace keeps this bonus even as your empire grows.</p></details>
       <div class="joy-tabs">${btn('citizens', 'Countries · ' + count, regional ? '' : 'active')}${btn('citizens:regions', icon('Globe') + ' Regional festivals', regional ? 'active' : '')}</div>
-      ${list}</section>`,
+      <div class="joy-list" tabindex="0" role="region" aria-label="${regional ? 'Regions and continents' : 'Countries'}">${list}</div></section>`,
     );
   }
   function battle(id) {
@@ -229,13 +270,12 @@ export function citizenUI({
     if (!group?.complete) return dashboard('regions');
     if ((scope === 'local' && c.rebels) || !group.ids.length) return battle(id);
     const local = scope === 'local',
-      count = S.total(s),
       current = C.venues[c.venue],
       next = C.venues[c.venue + 1];
     const allowed = C.venueCheck(s, id);
     const venue = next
       ? `<div><b>${next.name}</b> · ${next.points} points + ${next.materials} materials
-        <small>${C.pressure(count) > next.relief ? 'Lose ' + (C.pressure(count) - next.relief) + ' per turn' : 'No drop at this size'} · Never below ${next.floor}% · ${['Unlock Match-3', 'Unlock Pachinko', 'Prevents unrest'][c.venue]}</small></div>
+        <small>${next.relief === 10 ? 'No happiness loss in battle' : 'Save ' + next.relief + ' happiness per battle'} · Never below ${next.floor}% · ${['Unlock Match-3', 'Unlock Pachinko', 'Prevents unrest'][c.venue]}</small></div>
         ${btn('venue:' + id, allowed.ok ? icon('Hammer') + ' Build' : allowed.reason, 'secondary', '', !allowed.ok)}`
       : '<b>Top venue built · Safe from unrest</b>';
     const scopes = ['local', 'region', 'continent']
@@ -253,7 +293,7 @@ export function citizenUI({
       })
       .join('');
     const effect = `<div class="joy-head ${mood(c)}"><div><b>${c.happiness}% · ${status(c)}</b> · ${output(c)}${meter(c)}</div>
-      <small>${c.unrest ? 'Get back to 40% in ' + until(c) + ' days!<br>' + warning(id) : current.name + (current.floor ? ' · Never below ' + current.floor + '%' : '')}<br>${C.decay(c, count) && c.happiness > current.floor ? '−' + Math.min(C.decay(c, count), c.happiness - current.floor) + ' in ' + c.moodDays + (c.moodDays === 1 ? ' day' : ' days') + ' · Every ' + C.TURN + ' days' : 'No drop this turn'}</small></div>`;
+      <small>${c.happiness < 50 ? outlook(c) : current.name + (current.floor ? ' · Never below ' + current.floor + '%' : '')}<br>${C.urgent(c) ? warning(id) : c.unrest ? 'Peace will heal unrest for free.' : c.venue === 3 ? 'Protected even in battle' : 'Safe in peace'}</small></div>`;
     const summary = `<div class="joy-head"><div><b>One game helps ${group.ids.length} ${group.ids.length === 1 ? 'country' : 'countries'}.</b><small>${group.size - group.ids.length ? group.size - group.ids.length + ' in rebellion must wait. ' : ''}Best venue · ${C.venues[group.venue].name}</small></div></div>`;
     const host = `<div><b>Auto-host · +30% happiness</b><small>Celebrate without playing a game.</small></div>${btn('autoFestival:' + id + ',' + scope, icon('Coins') + ' Pay ' + group.price.toLocaleString() + ' points', 'secondary', '', s.points < group.price || group.ids.every((i) => s.countries[i].happiness === 100))}`;
     modal(
@@ -345,6 +385,11 @@ export function citizenUI({
         return;
       }
       case 'autoFestival': {
+        if (val === 'relief') {
+          const r = C.relief(s);
+          if (accept(r, r.message, false)) sound(784);
+          return;
+        }
         const r = C.host(s, id, scope);
         if (accept(r)) result(id, scope, r, 'The whole region celebrated together!');
         return;

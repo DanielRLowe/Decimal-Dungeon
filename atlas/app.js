@@ -1,4 +1,6 @@
 import { recordMap, recoverMaps } from './history.mjs';
+import { campaignCopy } from './map-copy.mjs';
+import { getTour, restoreCrowns } from './pachinko-boards.mjs';
 import { showRecap } from './recap.js';
 import { journeys, remainingPaths } from './journeys.mjs';
 import { greatProjects, goalCabinet, rankings, preferences, directory } from './desk.js';
@@ -220,6 +222,12 @@ window.addEventListener('storage', (e) => {
   if (clock.locked) paused = true;
   renderBar();
 });
+try {
+  const focusKey = key + '.focus';
+  const focus = sessionStorage.getItem(focusKey);
+  if (focus != null && Number.isInteger(+focus) && N[+focus]) selected = +focus;
+  sessionStorage.removeItem(focusKey);
+} catch {}
 try {
   const raw = localStorage.getItem(key);
   if (raw) {
@@ -920,7 +928,7 @@ function renderBar(rows = s ? borders(s) : []) {
           icon('Swords') + '<span>Try a battle</span>',
           'nav-topic trial',
           'Try a free practice battle',
-        ) + nav('borders', 8, 'Edit borders')) +
+        ) + nav('borders', 8, 'Create country')) +
     (clock.enabled ? nav('practice', 6, 'Practice') + nav('academy', 7, 'Academy') : '') +
     divide +
     sq('music', prefs.music ? 'Volume2' : 'VolumeX', prefs.music ? 'Mute music' : 'Play music') +
@@ -1951,15 +1959,17 @@ function generalEdit() {
     '<label>' + title + '<input maxlength="60" id="' + id + '" value="' + html(value) + '"></label>';
   modal(
     'Customize',
-    '<div class="stack">' +
+    '<div class="edit-map-actions">' +
+      btn('borders', icon('Map') + (N[selected].custom ? 'Edit my map' : 'Create a country'), 'secondary') +
+      btn('borders:transfer', icon('Pencil') + 'Move a border', 'secondary') +
+      '</div><div class="edit-fields">' +
       field('Country name', 'cn', c.name || N[selected].name) +
       field('Capital', 'city', cap(selected).name) +
       field('Empire name', 'emp', f.name) +
       '<label>Empire color<input type="color" id="color" value="' +
       f.color +
       '"></label>' +
-      btn('apply', 'Save changes', 'primary') +
-      line +
+      btn('apply', 'Save changes', 'primary full') +
       btn('relocate', icon('MapPinPlus') + ' Place capital on map', 'secondary') +
       (c.site ? btn('resetPlace', 'Restore original site', 'secondary') : '') +
       '</div>',
@@ -2121,16 +2131,16 @@ function advance() {
       );
   }
   const firstRevolt = !priorMood.rebels && mood.rebels;
-  if (firstRevolt || (!priorMood.unrest && mood.unrest)) {
+  if (firstRevolt || mood.urgent > priorMood.urgent) {
     paused = true;
     if (viewer) viewer.dialog.close();
-    const i = s.countries.findIndex((c, id) => owned(id) && (firstRevolt ? c.rebels : c.unrest));
+    const i = s.countries.findIndex((c, id) => owned(id) && (firstRevolt ? c.rebels : S.citizens.urgent(c)));
     advisory(
       (firstRevolt ? 'Rebellion in ' : 'Unrest in ') + name(i),
       firstRevolt
         ? (defections.length ? defections.length + ' switched sides. ' : '') +
             'Reconquer with troops or win people back.'
-        : 'Get back to 40% in 3 turns. Troops here will join the rebels!',
+        : 'Peace helps people recover. Use Help all or a festival to reach 40% before a rebellion.',
       true,
       'citizens',
     );
@@ -2228,6 +2238,7 @@ function backup() {
   const data = {
     format: 'atlas-command-1',
     map: B.design,
+    crowns: getTour().crowns,
     world: world(),
     learning: L.backup(),
     playtime: clock.snapshot(),
@@ -2412,6 +2423,8 @@ function action(raw) {
       }
       B.open({
         selected,
+        transfer: val === 'transfer',
+        fork: s ? (target, focus) => campaignCopy(world(), target, B.design, S, focus, uid()) : null,
         navigation: bindNavigation,
         controls: prefs.controls,
         math: clock.enabled,
@@ -2814,12 +2827,14 @@ function action(raw) {
           }
           clock.sync(imported.playtime);
           storeTime();
+          restoreCrowns(imported.crowns);
           location.reload();
           return;
         }
         L.restore(imported.learning);
         clock.sync(imported.playtime);
         load(imported.world);
+        restoreCrowns(imported.crowns);
         writeBlocked = false;
         imported = null;
         dialog.close();
@@ -2982,6 +2997,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (k.toLowerCase() === 'b' && !e.repeat) {
     action('bordersOnly');
+    return;
+  }
+  if (k.toLowerCase() === 'c' && !e.repeat) {
+    action('borders');
     return;
   }
   if (s && k.toLowerCase() === 'e' && !e.repeat) {

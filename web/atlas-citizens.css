@@ -138,6 +138,61 @@
   display: block;
   color: var(--muted);
 }
+.joy-peace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-top: 8px;
+  background: linear-gradient(100deg, #184044, #102734);
+  border: 1px solid #458179;
+  border-radius: 8px;
+  color: var(--mood);
+  font-size: 14px;
+}
+.joy-peace.caution {
+  border-color: #a15b50;
+  color: #ffbf9e;
+  background: linear-gradient(100deg, #4a3232, #272a35);
+}
+#game .joy-peace > svg {
+  width: 25px;
+  height: 25px;
+  flex: none;
+}
+.joy-peace > div {
+  flex: 1;
+}
+.joy-peace button {
+  flex-shrink: 0;
+}
+.joy-peace small {
+  margin-top: 2px;
+}
+#sheet .joy-dashboard details {
+  border-top: none;
+  font-size: 13px;
+}
+.joy-list {
+  padding-right: 5px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+@media (min-width: 601px) {
+  /* Keep relief and region switching within reach even in a united world. */
+  .joy-dashboard {
+    display: flex;
+    flex-direction: column;
+    max-height: min(700px, 94dvh - 100px);
+  }
+  .joy-dashboard > :not(.joy-list) {
+    flex-shrink: 0;
+  }
+  .joy-list {
+    min-height: 80px;
+  }
+}
 #sheet .joy-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -326,6 +381,15 @@
   }
 }
 @media (max-width: 600px) {
+  .joy-peace {
+    flex-wrap: wrap;
+  }
+  .joy-peace button {
+    width: 100%;
+  }
+  .joy-list {
+    max-height: 55dvh;
+  }
   #sheet .content:has(.joy-content, .festival-play) {
     padding: 12px;
   }
@@ -415,4 +479,57 @@
 #sheet .construction > [data-act^='festival:'] {
   margin-top: 10px;
   color: var(--brass);
+}
+@media (min-width: 601px) and (max-height: 720px) {
+  #sheet:has(.joy-content) .heading {
+    padding: 4px 14px;
+  }
+  #sheet .content:has(.joy-content) {
+    padding: 8px 14px;
+  }
+  .joy-dashboard {
+    max-height: calc(94dvh - 68px);
+  }
+  .joy-stats > div {
+    padding: 5px;
+  }
+  .joy-stats b {
+    font-size: 19px;
+  }
+  .joy-peace,
+  .joy-goal {
+    margin-top: 6px;
+    padding: 7px 10px;
+  }
+  #sheet .joy-dashboard details,
+  #sheet .joy-row {
+    padding: 7px 1px;
+  }
+  #sheet .joy-dashboard details p {
+    margin: 4px 0;
+  }
+  #sheet .joy-content .joy-head,
+  #sheet .joy-content .joy-venue {
+    padding-block: 7px;
+  }
+  #sheet .joy-content .joy-fee {
+    margin: 5px auto;
+  }
+  #sheet .joy-actions {
+    margin-top: 4px;
+  }
+  #game .joy-game {
+    gap: 2px;
+    padding-bottom: 6px;
+  }
+  #game .joy-art {
+    margin-bottom: 1px;
+  }
+  #game .joy-art svg {
+    height: 43px;
+  }
+  #game .joy-play {
+    margin-top: 2px;
+    padding: 5px 2px;
+  }
 }

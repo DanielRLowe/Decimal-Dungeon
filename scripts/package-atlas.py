@@ -118,14 +118,17 @@ still hold it and all their remaining countries join you.
 Keep your citizens happy
 
 Press H to see which country needs you most. New countries start at 50% happiness.
-A turn lasts 12 game days. Bigger empires lose happiness faster. At 80%, a gold star
-means 25% more local resources and troops per point. Below 40%, production halves.
-Reach 40% within 3 turns or all stationed troops will join the rebellion.
+Peaceful countries keep their happiness, even in a huge empire. A local battle costs
+6–10 happiness there. Below 50%, happiness recovers for free every 10–14 days.
+At 80%, you get 25% more local resources and troops per point. Below 40%, production
+halves. Reach 40% within 3 checks or stationed troops join a rebellion. Choose Help all
+to restore countries in unrest to 50% for 5 points each, most urgent first.
 
 Click Boost Happiness. Try higher or lower with the governor for +20%. Losing or
 leaving costs 5 points. Build a Local Fair to unlock Match-3 for up to +30%, then
-a Grand Stadium to unlock Royal Pachinko for up to +50%. A Mega Amusement Park
-keeps happiness at 45% or more. Venues have their own space.
+a Grand Stadium to unlock Royal Pachinko for up to +50%. All eight boards rotate.
+Choose a favorite before your first shot. Hit all ten stars to earn its crown.
+Fairs and stadiums soften battle losses. A Mega Amusement Park blocks them completely.
 
 Own a whole region or continent? Choose Regional festivals. Play once for everyone
 or pay to celebrate. Rebellions need a local festival to reach 40% or a reconquest.
@@ -159,9 +162,14 @@ three stamps unlock a larger tank. Look in Passport to see what you can earn nex
 Exploring the map
 
 Press G to switch between the globe and the map. Press B for Borders only to hide state lines
-and city labels. Edit borders is available before you start or in Settings.
-Each design saves its own campaign. Returning to the original borders also
-brings back the original campaign.
+and city labels. Press C for the Map workshop or pick Edit in one of your countries.
+
+Choose Create country. Click regions or choose Draw and tap at least three corners.
+Drag a dot to reshape your border. Name the country and its capital, click the flag
+to try different designs and choose a color. Choose Add to map, then Play this map.
+Start fresh to lead your creation. Continue a copy keeps your progress when compatible.
+New countries start independent in a copy. Move a border gives land to a neighbor.
+Click a change under the map to edit it. My maps opens your other campaigns.
 
 Select a country and choose Explore to visit its capital. Try Paris and the Eiffel Tower.
 On either map, open Buildings and choose All. Zoom in or select a country to see its icons.

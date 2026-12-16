@@ -2,7 +2,9 @@
 
 [Download the offline game](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Browser.zip) · [Mac Dock shortcut only](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Atlas-Command-Dock.zip) · [Transfer Decimal Dungeon progress](https://github.com/DanielRLowe/Decimal-Dungeon/releases/latest/download/Decimal-Dungeon-Transfer.zip)
 
-Atlas Command runs offline. This guide covers [version 2.2.0](https://github.com/DanielRLowe/Decimal-Dungeon/releases/tag/v2.2.0). The download links above follow the latest release. The original Decimal Dungeon and its historical campaigns are still available below.
+Atlas Command runs offline. This guide covers [version 2.3.0](https://github.com/DanielRLowe/Decimal-Dungeon/releases/tag/v2.3.0). The download links above follow the latest release. The original Decimal Dungeon and its historical campaigns are still available below.
+
+**New this version** · [Create a country](#make-a-map) · [Keep citizens happy in peacetime](#citizen-happiness-and-festivals) · [Try eight peg boards](art/atlas-pachinko.png)
 
 [Watch practice battles](art/atlas-in-action.mp4) · [Release notes and next steps](Future-Updates.md) · [Campaign ideas](CAMPAIGN-IDEAS.md) · [Guided multiplication](art/atlas-multiply.png)
 
@@ -98,20 +100,24 @@ Press **D** or choose **Defense**. Review open borders, incoming groups and chal
 
 [Host a festival](art/atlas-festivals.png) · [Royal Pachinko](art/atlas-pachinko.png) · [Supply Drop Match-3](art/atlas-match.png) · [Diplomacy Cards](art/atlas-cards.png) · [Respond to a rebellion](art/atlas-rebellion.png)
 
-Press **H** for **Citizens**. The countries in most trouble come first. Click **Boost Happiness** in any country you hold to pick a festival, check how soon happiness will drop or upgrade its entertainment venue. Each country starts at 50%, including existing saves. A turn is 12 game days. Unprotected countries lose 1 point per turn, increasing by 1 at 5, 15, 40, 80 and 140 holdings.
+Press **H** for **Citizens**. [Peace keeps happiness safe](art/atlas-peace.png) at any empire size. New countries start at 50%. Even a 100% score lasts indefinitely in peacetime. A battle fought in a country you defend costs 6–10 happiness there before venue protection. A challenge settled peacefully costs nothing.
+
+Below 50%, each country recovers 2–4 points every 10–14 days. Countries in unrest recover 4–6 points per check. They have three checks to reach 40% before a rebellion. Repeat attacks can put them at risk. **Help all** brings countries in unrest back to 50% for 5 development points each. If money is tight, the button shows how many countries you can help and starts with those in most danger. Existing rebellions still need individual attention.
+
+When you open an older save, the game clears the old unrest countdowns and brings affected countries to 40% for free. Current rebellions and Golden Ages stay intact. Zoom in to see recovering countries and gold stars. Use **Citizens** to see the full list at any zoom.
 
 | Happiness | Effect on local production and training per point |
 | --- | --- |
 | 80–100%, Golden Age | Gold star, +25% |
 | 40–79%, Content | Standard |
-| 0–39%, Unrest | Half output, 3 turns to prevent a rebellion |
+| 0–39%, Unrest | Half output, 3 recovery checks to prevent a rebellion |
 
 The modifier covers local development points, industrial influence and materials. Fractions carry forward. Training is instant, so a Golden Age lowers the batch cost to 80% and unrest doubles it. The final price rounds up.
 
 - **Diplomacy Cards** is available right away. Win three calls against the governor for +20%. You get the 5-point entry fee back if you win.
-- **Local Fair** protects the last 25% and unlocks **Supply Drop Match-3** for up to +30%. Swap adjacent tiles and earn bonus time from cascades.
-- **Grand Stadium** protects the last 35% and unlocks **Royal Pachinko**. Clear 10 stars with seven balls for +50%. The moving bucket gives free balls.
-- **Mega Amusement Park** keeps the country at 45% or above. All three venues share a dedicated space and use development points and materials.
+- **Local Fair** reduces battle losses to happiness by 2, protects the last 25% and unlocks **Supply Drop Match-3** for up to +30%. Swap adjacent tiles and earn bonus time from cascades.
+- **Grand Stadium** saves 5 happiness per battle, protects the last 35% and unlocks **Royal Pachinko**. Play all eight boards in shuffled order or choose a favorite before launching. The gold stars move between rounds. Hit all ten with seven balls to earn +50% and a crown. The moving bucket gives free balls. [Coral Cove](art/atlas-cove.png) · [Ring Station](art/atlas-pachinko.png) · [Royal Keep](art/atlas-keep.png)
+- **Mega Amusement Park** blocks all battle losses to happiness and keeps the country at 45% or above. All three venues share a dedicated space and use development points and materials.
 - **Regional festivals** use the best venue in a fully held region or continent. Play once or pay 30 points plus 24 per participating country for +30%. Countries already in rebellion need individual attention.
 
 **Rebellion** turns the country red. All troops stationed there when the countdown ends join the rebels, including guards. Traveling troops stay loyal. Send at least as many troops as the rebels have to **Reconquer** on arrival, or train loyal troops there and confirm the battle. Victory restores 50% happiness. Alternatively, win people back with local festivals to reach 40%. Defectors leave your army permanently.
@@ -140,7 +146,14 @@ Keep the source project on the parent’s computer. The ZIP contains the selecte
 
 ### Make a map
 
-Open **Edit borders** before choosing a nation or in **Settings**. Choose one or more regions of a country, draw a polygon, or pick from 46 additional territories. Name the country and capital, assign a color, click **Add to map**, then **Play this map**. Up to 24 additions per design are supported. These are game choices, independent of international recognition. The editor computes playable outlines, adjacency and sea links. It keeps the original map intact. New designs start separate worlds. Restore the original boundaries to return to that campaign. A downloaded backup contains the active design and its campaign, math journal and time. Download a separate backup for each design you want to keep.
+Press **C** to open the [Map workshop](art/atlas-workshop.png). You can also choose **Create country** on the opening screen, **Edit** in a country you own, or **Settings → Create countries & edit borders**.
+
+1. Choose a source country and select **Regions**, **Draw** or **Territories**. Click regions on the map or search the list. To [draw your own shape](art/atlas-draw.png), click at least three corners. Drag dots to reshape it, drag the background to pan and pinch to zoom. The game clips the outline to land in the source country. Leave some land behind.
+2. Choose a country name and capital. Click the flag to cycle through five designs and choose a color. Click **Add to map**. Select a name under **Map changes** to edit it again. **Undo** reverses the last staged change.
+3. To [move a border](art/atlas-transfer.png) between original land neighbors, choose the country giving up land and the one receiving it. Pick regions or draw the area, then click **Move border**. Cities inside the area move with it. The workshop supports 24 changes in one design.
+4. Choose **Play this map**. Start fresh to [lead your new country](art/atlas-custom.png). **Continue a copy** keeps a compatible campaign, including orders, troops and projects, with new countries independent. If an edit removes a country or invalidates existing orders, choose a fresh start or keep editing. The original campaign stays saved.
+
+Open **My maps** in the workshop to return to another design and its campaign. A downloaded backup includes the active design, campaign, math journal, time and Pachinko crowns. Restoring merges crowns you have earned across maps. Download a separate backup for each design you want to keep. All border and territory choices are fictional game scenarios.
 
 ### Explore a city or practice without a campaign
 
@@ -166,7 +179,7 @@ If the browser cannot find previous progress, extract `Decimal-Dungeon-Transfer.
 
 The browser edition includes prebuilt assets. To rebuild from source, run `npm ci` then `npm run package`. This creates the browser game, Dock shortcut and transfer ZIPs. Runtime code is bundled into local classic scripts and does not fetch files over the network. See [the artwork guide](art/README.md) for the editable model library and icon regeneration instructions.
 
-Run `npm test` for the logic tests. To capture actual offline screens in a temporary profile, run `node scripts/preview-atlas.mjs campaign 1280x668 webkit`. Change the first argument to `army`, `choose`, `inspect`, `battle`, `photo`, `ship`, `wonders`, `recap`, `layout`, `menus` or `gestures` to check a specific feature. The optional developer browser tests require Playwright WebKit and explicit opt-in with `ATLAS_WEBKIT=1 npm test` after packaging. To repeat the campaign checks in an installed copy of Chrome, run `ATLAS_CHROME=1 ATLAS_WEBKIT=1 node --test --test-concurrency=1 tests/atlas-browser.test.cjs tests/atlas-command-browser.test.cjs`. Players need only a browser.
+Run `npm test` for the logic tests. To capture actual offline screens in a temporary profile, run `node scripts/preview-atlas.mjs campaign 1280x668 webkit`. Change the first argument to `army`, `choose`, `inspect`, `battle`, `photo`, `ship`, `wonders`, `recap`, `layout`, `menus` or `gestures` to check a specific feature. The optional developer browser tests require Playwright WebKit and explicit opt-in with `ATLAS_WEBKIT=1 npm test` after packaging. To repeat the campaign checks in an installed copy of Chrome, run `ATLAS_CHROME=1 ATLAS_WEBKIT=1 node --test --test-concurrency=1 tests/atlas-browser.test.cjs tests/atlas-command-browser.test.cjs tests/atlas-citizens.test.cjs`. Players need only a browser.
 
 The [capital map files](web/atlas-ui/cities) adapt [OpenStreetMap contributors’ data](https://www.openstreetmap.org/copyright) via [Protomaps](https://docs.protomaps.com/basemaps/downloads) and are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Center adjustments incorporate [GeoNames](https://www.geonames.org/) coordinates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To regenerate, install [the map dependencies](scripts/requirements-cities.txt) in a Python virtual environment. Run `python scripts/capital_tiles.py FRA`, then `python scripts/build-capital-maps.py FRA`. Omit the code for all 195 countries. If the dated archive has rotated, supply the same `--url` pointing to a current Protomaps build for both commands. Only regeneration requires a network connection.
 

@@ -1,32 +1,20 @@
-/* Country clocks travel with ownership. Festivals never tick the strategy clock. */
+/* Peace preserves happiness. Only a battle fought here can lower it. */
 (function (root, make) {
   if (typeof module !== 'undefined' && module.exports) module.exports = make;
   else root.AtlasCitizens = make;
 })(globalThis, function makeCitizens(rules) {
   'use strict';
-  const {
-    nations,
-    total,
-    name,
-    story,
-    medal,
-    fail,
-    ok,
-    guardsAt,
-    estimate,
-    removeLosses,
-    random,
-    limits,
-    types,
-  } = rules;
+  const { nations, name, story, medal, fail, ok, guardsAt, estimate, removeLosses, random, limits, types } =
+    rules;
   const TURN = 12,
     STREAK = 36,
-    FEE = 5;
+    FEE = 5,
+    AID_COST = 5;
   const venues = [
     { name: 'Town square', floor: 0, relief: 0 },
-    { name: 'Local Fair', floor: 25, relief: 1, points: 30, materials: 15 },
-    { name: 'Grand Stadium', floor: 35, relief: 3, points: 80, materials: 30 },
-    { name: 'Mega Amusement Park', floor: 45, relief: 5, points: 165, materials: 55 },
+    { name: 'Local Fair', floor: 25, relief: 2, points: 30, materials: 15 },
+    { name: 'Grand Stadium', floor: 35, relief: 5, points: 80, materials: 30 },
+    { name: 'Mega Amusement Park', floor: 45, relief: 10, points: 165, materials: 55 },
   ];
   const games = {
     diplomacy: { name: 'Diplomacy Cards', level: 0, max: 20 },
@@ -43,15 +31,42 @@
     retakeDay: 0,
     materialQuarter: 0,
   });
-  const ledger = () => ({ points: 0, influence: 0, days: 0, best: 0 });
+  const ledger = () => ({ points: 0, influence: 0, days: 0, best: 0, localPeace: true });
+  // Derive local variation without advancing the shared combat and rival RNG.
+  // Reopening the same campaign produces the same drops and recovery dates.
+  function localRoll(s, id) {
+    let x = s.seed ^ Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(s.day, 0x85ebca6b);
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+  const nextCheck = (roll) => TURN - 2 + (roll % 5);
   function upgrade(s) {
-    if (s.civic) return;
-    s.civic = ledger();
+    if (s.civic?.localPeace) return;
+    // Rescue countries affected by the old empire-wide penalty once. Keep
+    // active rebellions, existing guards, production and festival bonuses.
+    const established = !!s.civic;
+    s.civic ??= ledger();
+    s.civic.localPeace = true;
+    let helped = 0;
     s.countries.forEach((c, id) => {
-      Object.assign(c, fresh());
-      // Give established empires a staggered first turn to prepare.
-      if (!s.owners[id]) c.moodDays += id % TURN;
+      if (!established) Object.assign(c, fresh());
+      if (s.owners[id] !== 0 || c.rebels || (established && c.happiness >= 50)) return;
+      if (c.unrest) {
+        boost(c, 40 - c.happiness);
+        helped++;
+      }
+      c.moodDays = nextCheck(localRoll(s, id));
     });
+    if (helped)
+      story(
+        s,
+        'Peace restored in ' +
+          helped +
+          (helped === 1 ? ' country!' : ' countries!') +
+          ' Quiet countries now keep their happiness.',
+        s.home,
+      );
   }
   const within = (v, max, min = 0) => Number.isSafeInteger(v) && v >= min && v <= max;
   function valid(s) {
@@ -75,6 +90,7 @@
     }
     return (
       !!l &&
+      (!Object.hasOwn(l, 'localPeace') || l.localPeace === true) &&
       within(l.points, 3) &&
       within(l.influence, 3) &&
       within(l.best, s.day) &&
@@ -94,8 +110,36 @@
   }
   const tier = (c) => (c.happiness >= 80 ? 'Golden Age' : c.happiness < 40 ? 'Unrest' : 'Content');
   const rate = (c) => (c.happiness >= 80 ? 1.25 : c.happiness < 40 ? 0.5 : 1);
-  const pressure = (count) => 1 + [5, 15, 40, 80, 140].filter((n) => count >= n).length;
-  const decay = (c, count) => Math.max(0, pressure(count) - venues[c.venue].relief);
+  const urgent = (c) => !!c.unrest && c.happiness + 4 * c.unrest < 40;
+  function battleDrop(c, roll) {
+    const venue = venues[c.venue];
+    return Math.max(0, Math.min(6 + ((roll >>> 8) % 5) - venue.relief, c.happiness - venue.floor));
+  }
+  function defended(s, id) {
+    const c = s.countries[id];
+    if (!owns(s, id) || c.rebels) return;
+    const roll = localRoll(s, id);
+    const loss = battleDrop(c, roll);
+    if (!loss) return;
+    c.happiness -= loss;
+    // An isolated battle always heals in time. Further attacks can add to
+    // the loss, but never move an existing recovery deadline.
+    if (!c.unrest) {
+      c.moodDays = nextCheck(roll);
+      if (c.happiness < 40) c.unrest = 3;
+    }
+    story(
+      s,
+      name(s, id) +
+        ' lost ' +
+        loss +
+        ' happiness in battle. ' +
+        (c.unrest ? 'Unrest · ' : '') +
+        c.happiness +
+        '% happy.',
+      id,
+    );
+  }
   // Pool quarter points across countries so a small country's bonus isn't rounded away.
   function production(s, key, commit) {
     let amount = (s.civic?.[key] ?? 0) / 4;
@@ -142,19 +186,14 @@
     return changed;
   }
   function advance(s) {
-    const count = total(s);
-    const unhappy = [],
-      revolt = [];
+    const revolt = [];
     s.countries.forEach((c, id) => {
-      if (s.owners[id] !== 0 || --c.moodDays > 0) return;
-      c.moodDays = TURN;
-      if (c.rebels) return;
-      c.happiness = Math.max(venues[c.venue].floor, c.happiness - decay(c, count));
-      if (c.happiness >= 40) return;
-      if (!c.unrest) {
-        c.unrest = 3;
-        unhappy.push(id);
-      } else if (!--c.unrest) {
+      if (s.owners[id] !== 0 || c.rebels || --c.moodDays > 0) return;
+      const roll = localRoll(s, id);
+      c.moodDays = nextCheck(roll);
+      if (c.happiness >= 50) return;
+      boost(c, Math.min(50 - c.happiness, (c.unrest ? 4 : 2) + ((roll >>> 8) % 3)));
+      if (c.unrest && !--c.unrest) {
         c.rebels = Math.max(1, limits[id].slots - 2);
         revolt.push(id);
       }
@@ -168,22 +207,48 @@
           ' the rebellion.',
         revolt[0],
       );
-    for (const [ids, event] of [
-      [unhappy, 'Unrest'],
-      [revolt, 'Rebellion'],
-    ]) {
-      if (ids.length)
-        story(
-          s,
-          event +
-            ' in ' +
-            name(s, ids[0]) +
-            (ids.length > 1 ? ' and ' + (ids.length - 1) + ' more' : '') +
-            '.',
-          ids[0],
-        );
-    }
+    if (revolt.length)
+      story(
+        s,
+        'Rebellion in ' +
+          name(s, revolt[0]) +
+          (revolt.length > 1 ? ' and ' + (revolt.length - 1) + ' more' : '') +
+          '.',
+        revolt[0],
+      );
     return changed;
+  }
+  function compareNeeds(a, b) {
+    return (
+      Number(urgent(b)) - Number(urgent(a)) ||
+      a.unrest - b.unrest ||
+      a.moodDays - b.moodDays ||
+      a.happiness - b.happiness
+    );
+  }
+  function reliefPlan(s) {
+    const need = s.countries.flatMap((c, id) => (owns(s, id) && c.unrest && !c.rebels ? [id] : []));
+    need.sort((a, b) => compareNeeds(s.countries[a], s.countries[b]));
+    const ids = need.slice(0, Math.floor(s.points / AID_COST));
+    return { ids, total: need.length, cost: ids.length * AID_COST };
+  }
+  function relief(s) {
+    const { ids, total, cost } = reliefPlan(s);
+    if (!total) return fail('No countries in unrest.');
+    if (!ids.length) return fail('You need ' + AID_COST + ' points to help one country.');
+    s.points -= cost;
+    for (const id of ids) {
+      const c = s.countries[id];
+      boost(c, 50 - c.happiness);
+    }
+    const message =
+      ids.length +
+      (ids.length === 1 ? ' country is' : ' countries are') +
+      ' back to 50% happiness · ' +
+      cost +
+      ' points spent.';
+    story(s, message, ids[0]);
+    return { ...ok(), helped: ids.length, cost, message };
   }
   function streak(s) {
     const l = s.civic;
@@ -232,8 +297,14 @@
     Object.assign(s.countries[id], { rebels: 0, defectors: [], retakeDay: 0, happiness: 50, moodDays: TURN });
     story(s, 'Reconquered ' + name(s, id) + '. Happiness restored to 50%.', id);
     observe?.({
-      kind: 'reclaim', country: id, owner: -1, day: s.day, participants: troops,
-      rebels: count, won: true, report: { lost, enemyLost: count },
+      kind: 'reclaim',
+      country: id,
+      owner: -1,
+      day: s.day,
+      participants: troops,
+      rebels: count,
+      won: true,
+      report: { lost, enemyLost: count },
     });
     return { ...ok(), lost };
   }
@@ -343,6 +414,7 @@
     TURN,
     STREAK,
     FEE,
+    AID_COST,
     venues,
     games,
     fresh,
@@ -352,8 +424,11 @@
     tier,
     rate,
     price,
-    pressure,
-    decay,
+    urgent,
+    defended,
+    compareNeeds,
+    reliefPlan,
+    relief,
     production,
     recover,
     advance,

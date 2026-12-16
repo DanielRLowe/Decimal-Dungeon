@@ -198,3 +198,121 @@ test('Activating a map persists its recipe separately from both world saves, and
   boot().AtlasBorders.activate([custom]);
   assert.equal(entries.get(boot().AtlasBorders.worldKey), 'custom game');
 });
+
+test('a land exchange changes cities, regions and usable borders without adding phantom countries', () => {
+  const transfer = { source: 'USA', into: 'MEX', regions: [region('Texas')] };
+  const b = B.compile([transfer, tennessee, territory('Taiwan')]);
+  assert.equal(b.board.NATIONS.length, base.NATIONS.length + 2);
+  assert.equal(b.board.NATIONS.at(-2).name, 'Tennessee');
+  assert.equal(b.board.NATIONS.at(-1).code, 'X02');
+  assert.equal(b.places.cities.find((p) => p.name === 'Taipei').code, 'X02');
+  assert.equal(b.places.regions[region('Texas')].code, 'MEX');
+  const dallas = b.places.cities.find((c) => c.name === 'Dallas' && c.originalCode === 'USA');
+  assert.equal(dallas.code, 'MEX');
+  const mexico = b.board.NATIONS.find((n) => n.code === 'MEX');
+  assert.ok(b.capitals.containsPoint(mexico.id, dallas.x, dallas.y));
+  assert.ok(!b.capitals.containsPoint(us, dallas.x, dallas.y));
+  assert.equal(AtlasRegions.regions[region('Texas')].code, 'USA');
+  assert.equal(B.compile(b.design).worldKey, b.worldKey);
+  checkGraph(b);
+  const rules = S.forBoard(b.board, b.capitals);
+  const s = rules.create(mexico.id);
+  rules.tick(s, 80);
+  assert.ok(rules.valid(s));
+  const maine = B.compile([{ source: 'USA', into: 'CAN', regions: [region('Maine')] }]);
+  checkGraph(maine);
+  for (const into of ['USA', 'BHS', 'AUS', 'X01', null, {}, false])
+    assert.throws(() => B.compile([{ ...transfer, into }]));
+  assert.throws(() => B.compile([{ ...transfer, territory: 1 }]));
+});
+
+test('a freehand border moves an existing capital, leaves the source playable and accepts only safe flag designs', () => {
+  const { x, y } = capitals.get(us);
+  const target = B.compile([
+    {
+      source: 'USA',
+      into: 'CAN',
+      points: [
+        [x - 1, y - 1],
+        [x + 1, y - 1],
+        [x + 1, y + 1],
+        [x - 1, y + 1],
+      ],
+    },
+  ]);
+  assert.equal(target.board.NATIONS.length, 195);
+  assert.ok(!target.capitals.containsPoint(us, x, y));
+  assert.ok(target.capitals.containsPoint(target.board.NATIONS.find((n) => n.code === 'CAN').id, x, y));
+  checkGraph(target);
+  const legacy = B.compile([tennessee]);
+  assert.equal(legacy.worldKey, 'atlas-command.world.v1.z105q2-4p1wcs');
+  assert.equal(B.compile([{ ...tennessee, pattern: 0 }]).worldKey, legacy.worldKey);
+  const star = B.compile([{ ...tennessee, pattern: 4 }]);
+  assert.notEqual(star.board.NATIONS.at(-1).flag, legacy.board.NATIONS.at(-1).flag);
+  assert.equal(B.compile(star.design).worldKey, star.worldKey);
+  for (const pattern of ['<svg>', -1, 5, 0.5, 'constructor'])
+    assert.throws(() => B.compile([{ ...tennessee, pattern }]));
+});
+
+test('a campaign copy preserves a traveling team, money, older snapshots and the untouched original', async () => {
+  const { campaignCopy } = await import('../atlas/map-copy.mjs');
+  const { recordMap, recoverMaps } = await import('../atlas/history.mjs');
+  const id = (code) => base.NATIONS.find((n) => n.code === code).id;
+  const s = S.create(id('MEX'));
+  assert.ok(S.saveSquad(s, 'Sky Team', [1, 2]).ok);
+  assert.ok(S.order(s, [1, 2], id('GTM'), 'trip').ok);
+  const world = { campaign: '1', s, selected: s.home, mapLog: [], historyLog: [], ship: { fuel: 1 } };
+  recordMap(world.mapLog, s);
+  const original = structuredClone(world);
+  const target = B.compile([tennessee]);
+  const copy = campaignCopy(world, target, [], S, 195, '2');
+  assert.deepEqual(world, original);
+  assert.equal(copy.campaign, '2');
+  assert.equal(copy.selected, 195);
+  assert.equal(copy.s.owners[195], -1);
+  assert.equal(copy.s.influence, s.influence);
+  assert.deepEqual(copy.s.attacks, s.attacks);
+  assert.deepEqual(copy.s.squads, s.squads);
+  assert.equal(copy.mapLog[0].map, world.mapLog[0].map + '0');
+  assert.deepEqual(recoverMaps(copy.s, copy.mapLog), copy.mapLog);
+  const rules = S.forBoard(target.board, target.capitals);
+  assert.ok(rules.valid(copy.s));
+  rules.tick(copy.s, 2);
+  assert.equal(copy.s.owners[id('GTM')], 0);
+  assert.ok(rules.valid(copy.s));
+  assert.deepEqual(world, original);
+  assert.equal(campaignCopy(copy, B.compile(), target.design, rules, 0, '3'), null);
+  assert.equal(campaignCopy(copy, B.compile([territory('Taiwan')]), target.design, rules, 0, '3'), null);
+});
+
+test('new copies never replace another map save and a failed switch rolls back the partial copy', (t) => {
+  const existing = global.localStorage;
+  t.after(() => {
+    if (existing === undefined) delete global.localStorage;
+    else global.localStorage = existing;
+  });
+  const entries = new Map([[B.worldKey, 'original']]);
+  const key = 'atlas-command.borders.v1';
+  let full = true;
+  global.localStorage = {
+    getItem: (k) => entries.get(k) ?? null,
+    setItem(k, v) {
+      if (full && k === key) throw new Error('out of space');
+      entries.set(k, v);
+    },
+    removeItem: (k) => entries.delete(k),
+  };
+  const design = [territory('Taiwan')];
+  assert.throws(() => B.activate(design, { copy: 1 }), /out of space/);
+  assert.equal(entries.size, 1);
+  full = false;
+  const a = B.activate(design, { copy: 1 });
+  assert.throws(() => B.activate(design, { copy: 2 }), /already has a save/);
+  const b = B.activate([territory('Greenland')]);
+  B.activate([]);
+  const maps = JSON.parse(entries.get(key));
+  assert.equal(B.compile(maps.previous).worldKey, b.worldKey);
+  assert.equal(B.compile(maps.library[0]).worldKey, a.worldKey);
+  assert.equal(entries.get(B.worldKey), 'original');
+  assert.deepEqual(JSON.parse(entries.get(a.worldKey)), { copy: 1 });
+});

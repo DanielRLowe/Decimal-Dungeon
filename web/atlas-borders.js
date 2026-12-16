@@ -242,7 +242,8 @@
       }
     return result.join('');
   }
-  const largest = (polys) => polys.reduce((best, p) => (!best || area(p[0]) > area(best[0]) ? p : best), null);
+  const largest = (polys) =>
+    polys.reduce((best, p) => (!best || area(p[0]) > area(best[0]) ? p : best), null);
   const sizeOf = (polys) => polys.reduce((a, poly) => a + poly.reduce((b, ring) => b + area(ring), 0), 0);
   const toKey = (x, y) => x + ',' + y;
   function bounds(points) {
@@ -353,6 +354,16 @@
         } else joined.set(edge, id);
       });
     }
+    // A transfer can replace the whole land border between two existing countries.
+    // Only retire connections that had a measurable shared edge before the edit.
+    for (const id of changed) {
+      if (!nations[id].redrawn || !original[id]) continue;
+      edges(original[id].path, (edge) => {
+        const pair = edgeIndex.get(edge);
+        if (Array.isArray(pair))
+          for (const other of pair) if (other !== id) bordering.set(id + ':' + other, [id, other]);
+      });
+    }
     // If another nation now occupies the whole old border, retire that land
     // connection. Preserve original agreements over sea and sub-scale borders.
     for (const [a, b] of bordering.values()) {
@@ -410,24 +421,45 @@
   }
   function recipe(input) {
     if (!Array.isArray(input) || input.length > MAX_COUNTRIES)
-      fail('A custom map supports up to ' + MAX_COUNTRIES + ' new countries.');
+      fail('A custom map supports up to ' + MAX_COUNTRIES + ' changes.');
     const names = new Set(original.map((n) => n.name.toLowerCase())),
       claimed = new Set(),
       added = new Set();
     return input.map((item) => {
-      const name = cleanName(item?.name),
-        capital = cleanName(item.capital);
-      if (names.has(name.toLowerCase())) fail('A country already has this name.');
-      names.add(name.toLowerCase());
-      if (typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color)) fail('Choose a flag color.');
-      const out = { name, capital, color: item.color.toLowerCase() };
+      let out;
+      if (item?.into != null) {
+        const from = indexByCode.get(item.source),
+          to = indexByCode.get(item.into);
+        if (
+          !from ||
+          !to ||
+          !from.neighbors.includes(to.id) ||
+          from.seaNeighbors.includes(to.id) ||
+          item.territory != null
+        )
+          fail('Choose a neighbor with a shared land border.');
+        out = { into: to.code };
+      } else {
+        const name = cleanName(item?.name),
+          capital = cleanName(item.capital);
+        if (names.has(name.toLowerCase())) fail('A country already has this name.');
+        names.add(name.toLowerCase());
+        if (typeof item.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(item.color))
+          fail('Choose a flag color.');
+        out = { name, capital, color: item.color.toLowerCase() };
+        if (item.pattern != null) {
+          if (!Number.isInteger(item.pattern) || !patterns[item.pattern]) fail('Choose a flag design.');
+          if (item.pattern) out.pattern = item.pattern;
+        }
+      }
       if (item.territory != null) {
         const i = item.territory;
         if (!Number.isInteger(i) || !territories[i] || added.has(i)) fail('Choose an unused territory.');
         added.add(i);
         return { ...out, territory: i };
       }
-      if (typeof item.source !== 'string' || !indexByCode.has(item.source)) fail('Choose an original country.');
+      if (typeof item.source !== 'string' || !indexByCode.has(item.source))
+        fail('Choose an original country.');
       out.source = item.source;
       if (item.regions != null) {
         if (
@@ -481,12 +513,23 @@
     }
     return originalKey + '.' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
   };
-  const flag = (color) =>
+  // Only predefined insignia are rendered. Omitting the default pattern
+  // keeps the exact storage keys of maps made with the original workshop.
+  const patterns = [
+    '<path d="M0 11H48V21H0Z" fill="#fff3d3"/><path d="M0 0L22 16L0 32Z" fill="#153c53"/><path d="M8 10L13 16L8 22L3 16Z" fill="#ffcd69"/>',
+    '<path fill="#fff3d3" d="M0 0L48 32H0Z"/><path fill="#14324d" d="M0 5L40 32H0Z"/><circle cx="33" cy="10" r="6" fill="#ffdf84"/>',
+    '<path fill="#142e4c" d="M0 0H11V32H0ZM37 0H48V32H37Z"/><path fill="#fff4c7" d="M24 4L27 13L35 16L27 19L24 28L21 19L13 16L21 13Z"/>',
+    '<circle cx="31" cy="11" r="7" fill="#ffdc72"/><path fill="#fff6d9" d="M0 25L16 6L32 24L39 16L48 25V32H0Z"/><path fill="#162d40" d="M0 27L11 14L16 18L21 14L31 26L40 20L48 27V32H0Z"/>',
+    '<path fill="#fff6d9" d="M0 0H48V6H0ZM0 26H48V32H0Z"/><circle cx="24" cy="16" r="11" fill="#18324b"/><path fill="#ffc965" d="M24 8L26 13L32 14L28 18L29 24L24 21L19 24L20 18L16 14L22 13Z"/>',
+  ];
+  const flag = (color, pattern = 0) =>
     'data:image/svg+xml;charset=utf-8,' +
     encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><rect width="48" height="32" fill="' +
         color +
-        '"/><path d="M0 11H48V21H0Z" fill="#fff3d3"/><path d="M0 0L22 16L0 32Z" fill="#153c53"/><path d="M8 10L13 16L8 22L3 16Z" fill="#ffcd69"/></svg>',
+        '"/>' +
+        patterns[pattern] +
+        '</svg>',
     );
   function compile(input = []) {
     const design = recipe(input),
@@ -500,7 +543,8 @@
     const changed = new Set(),
       taken = new Set(),
       cities = new Map(),
-      regionOwner = new Map();
+      regionOwner = new Map(),
+      additions = design.filter((item) => !item.into);
     const board = { ...base, NATIONS: nations };
     for (const item of design) {
       const id = nations.length,
@@ -531,8 +575,21 @@
           fail('These edges are too close together. Try fewer corners or select different regions.');
         }
         region = n.region;
-        for (const i of item.regions || []) regionOwner.set(i, code);
+        for (const i of item.regions || []) regionOwner.set(i, item.into || code);
         changed.add(parent);
+        if (item.into) {
+          const recipient = nations[indexByCode.get(item.into).id];
+          try {
+            // Use the same rounded vertices as the donor's new outline.
+            // Otherwise nearly coincident edges can make a union fail at a coast.
+            recipient.path = pathOf(clip.union(parse(recipient.path), parse(path)));
+          } catch {
+            fail('Try moving the outline a little or selecting fewer regions.');
+          }
+          recipient.redrawn = n.redrawn = true;
+          changed.add(recipient.id);
+          continue;
+        }
       } else {
         const t = territories[item.territory];
         path = t.path;
@@ -549,7 +606,7 @@
         coastal: parent == null && !['Kosovo', 'Siachen Glacier'].includes(territories[item.territory].name),
         region,
         color: item.color,
-        flag: flag(item.color),
+        flag: flag(item.color, item.pattern),
         path,
         tint: id % 13,
         neighbors: [],
@@ -569,7 +626,7 @@
       const inside = (x, y) => containsPoint(id, x, y);
       if (n.custom || !inside(n.x, n.y)) Object.assign(n, center(n.path, inside));
       if (!n.custom && inside(baseCity.x, baseCity.y)) continue;
-      const item = design[id - original.length];
+      const item = additions[id - original.length];
       const available =
         item?.territory != null
           ? territories[item.territory].cities.filter((p) => inside(p.x, p.y))
@@ -593,12 +650,14 @@
     const regions = places.regions.map((p, i) =>
       regionOwner.has(i) ? { ...p, originalCode: p.code, code: regionOwner.get(i) } : p,
     );
-    const custom = nations.slice(original.length);
+    const modified = [...changed].map((id) => nations[id]);
     const movedCities = places.cities.map((p) => {
-      const owner = custom.find((n) => original[n.parent]?.code === p.code && containsPoint(n.id, p.x, p.y));
+      const previous = indexByCode.get(p.code);
+      if (!previous || !changed.has(previous.id) || containsPoint(previous.id, p.x, p.y)) return p;
+      const owner = modified.find((n) => containsPoint(n.id, p.x, p.y));
       return owner ? { ...p, originalCode: p.code, code: owner.code } : p;
     });
-    design.forEach((item, i) => {
+    additions.forEach((item, i) => {
       if (item.territory == null) return;
       const country = nations[original.length + i];
       for (const p of territories[item.territory].cities)
@@ -614,11 +673,41 @@
     } catch {}
     return { current: [], previous: [] };
   }
-  function activate(design) {
+  function recentMaps(existing) {
+    const list = new Map();
+    for (const saved of [
+      existing.current,
+      existing.previous,
+      ...(Array.isArray(existing.library) ? existing.library : []),
+    ]) {
+      if (!saved?.length) continue;
+      try {
+        const design = recipe(saved);
+        list.set(idFor(design), design);
+      } catch {
+        /* An unreadable older design must not hide the others. */
+      }
+    }
+    return list;
+  }
+  function activate(design, copy = null) {
     const target = compile(design);
     const existing = read();
-    const previous = existing.current?.length ? existing.current : existing.previous || [];
-    root.localStorage.setItem(storageKey, JSON.stringify({ current: target.design, previous }));
+    const history = recentMaps(existing);
+    history.delete(target.worldKey);
+    const library = Array.from(history.values());
+    const value = JSON.stringify({ current: target.design, previous: library.shift() || [], library });
+    if (copy) {
+      if (root.localStorage.getItem(target.worldKey) != null)
+        fail('This map already has a save. Reopen it from My maps.');
+      root.localStorage.setItem(target.worldKey, JSON.stringify(copy));
+    }
+    try {
+      root.localStorage.setItem(storageKey, value);
+    } catch (e) {
+      if (copy) root.localStorage.removeItem(target.worldKey);
+      throw e;
+    }
     return target;
   }
   let active;
@@ -639,23 +728,37 @@
     root.DungeonCapitals = active.capitals;
     root.AtlasRegions = active.places;
   }
-  function open({ selected = base.CAPITAL_ID, save, navigation, controls, math = true } = {}) {
+  function open({
+    selected = base.CAPITAL_ID,
+    save,
+    navigation,
+    controls,
+    math = true,
+    fork,
+    transfer = false,
+  } = {}) {
     const dialog = document.createElement('dialog');
     dialog.id = 'atlas-workshop';
     dialog.setAttribute('aria-labelledby', 'ws-heading');
     dialog.innerHTML = `
       <header class="row between">
-        <div><div class="eyebrow">Custom geography</div><h2 id="ws-heading">Map workshop</h2></div>
-        <button type="button" data-ws="exit" class="secondary">Back to world</button>
+        <h2 id="ws-heading">Map workshop</h2>
+        <div class="ws-tabs row">
+          <button data-ws="create">Create country</button>
+          <button data-ws="transfer">Move a border</button>
+        </div>
+        <select class="ws-saved" aria-label="My maps"><option value="">My maps</option></select>
+        <button type="button" data-ws="exit" class="secondary" aria-label="Close map workshop">✕</button>
       </header>
       <div class="ws-main">
         <section class="ws-tools">
-          <nav class="row">
+          <nav class="row ws-tabs">
             <button data-ws="regions">Regions</button>
             <button data-ws="draw">Draw</button>
             <button data-ws="extra">Territories</button>
           </nav>
-          <label class="ws-base">Start with<select aria-label="Source country"></select></label>
+          <label class="ws-base">Take land from<select aria-label="Source country"></select></label>
+          <label class="ws-into">Give land to<select aria-label="Neighbor"></select></label>
           <label class="ws-extra">Add a territory<select aria-label="Territory"></select></label>
           <p class="ws-help"></p>
           <div class="ws-picker">
@@ -663,12 +766,18 @@
             <div class="ws-list" aria-label="Regions"></div>
           </div>
           <div class="row wrap ws-draw"><button class="secondary" data-ws="undo">Undo corner</button><button class="secondary" data-ws="clear">Clear drawing</button></div>
-          <div class="ws-fields">
-            <label>Name<input maxlength="46" class="ws-name" placeholder="New country" autocomplete="off"></label>
-            <label>Color<input class="ws-color" type="color"></label>
+          <div class="ws-identity">
+            <div class="ws-fields">
+              <label>Country name<input maxlength="46" class="ws-name" placeholder="New country" autocomplete="off"></label>
+              <label>Flag ↻<button type="button" data-ws="pattern" class="ws-swatch" title="Try another flag" aria-label="Next flag design"><img alt=""></button></label>
+              <label>Color<input class="ws-color" type="color" aria-label="Flag color"></label>
+            </div>
+            <label>Capital<input maxlength="46" class="ws-capital" placeholder="Capital city" autocomplete="off"></label>
           </div>
-          <label>Capital<input maxlength="46" class="ws-capital" placeholder="Capital city" autocomplete="off"></label>
-          <button class="primary full" data-ws="stage">Add to map</button>
+          <div class="row ws-submit">
+            <button class="secondary" data-ws="stop">Cancel</button>
+            <button class="primary" data-ws="stage">Add to map</button>
+          </div>
         </section>
         <section class="ws-map">
           <div class="ws-box">
@@ -676,25 +785,30 @@
             <div class="ws-toolbar row"><button data-ws="minus" aria-label="Zoom out">−</button><button data-ws="plus" aria-label="Zoom in">+</button><button data-ws="fit">Fit</button></div>
             <div class="ws-maptext"></div>
           </div>
-          <div class="ws-legend"><b class="eyebrow">Custom countries</b><div class="ws-tags row wrap"></div></div>
+          <div class="ws-legend"><b class="eyebrow">Map changes</b><div class="ws-tags row"></div></div>
         </section>
       </div>
       <footer>
         <div class="ws-msg" role="status"></div>
         <div class="row wrap">
           <button data-ws="original" class="secondary">Restore original</button>
-          <button data-ws="previous" class="secondary">Reopen custom map</button>
+          <button data-ws="revert" class="secondary">Undo</button>
           <button data-ws="apply" class="primary end">Play this map</button>
         </div>
       </footer>
       <section class="ws-check" hidden><article>
         <div class="eyebrow">Map workshop</div><h2></h2><p></p>
-        <div class="row wrap"><button class="secondary" data-ws="cancel">Keep editing</button><button class="primary" data-ws="confirm">Switch map</button></div>
+        <div class="ws-switch">
+          <button class="primary" data-ws="copy">Continue my campaign</button>
+          <button class="secondary" data-ws="confirm">Switch map</button>
+          <button class="textlink" data-ws="cancel">Keep editing</button>
+        </div>
       </article></section>`;
     document.getElementById('game').append(dialog);
     const el = (s) => dialog.querySelector(s),
       btn = (a) => el('[data-ws="' + a + '"]');
     const source = el('.ws-base select'),
+      neighbor = el('.ws-into select'),
       extra = el('.ws-extra select'),
       canvas = el('canvas'),
       g = canvas.getContext('2d');
@@ -718,11 +832,36 @@
     options(source, original);
     source.value = String(original[initial]?.id ?? base.CAPITAL_ID);
     options(extra, territories);
-    extra.value = String(
-      active.design[selected - original.length]?.territory ??
-        territories.findIndex((t) => t.name === 'Puerto Rico'),
-    );
-    let preview = active,
+    extra.value = String(territories.findIndex((t) => t.name === 'Puerto Rico'));
+    const describe = (d) =>
+      d.into ? indexByCode.get(d.source).name + ' → ' + indexByCode.get(d.into).name : d.name;
+    const library = recentMaps(read());
+    library.delete(active.worldKey);
+    const saved = el('.ws-saved');
+    if (active.design.length) saved.add(new Option('Original world', originalKey));
+    for (const [key, design] of library) {
+      let day;
+      try {
+        day = JSON.parse(localStorage.getItem(key))?.s?.day;
+      } catch {}
+      saved.add(
+        new Option(
+          describe(design.at(-1)) +
+            (design.length > 1 ? ' +' + (design.length - 1) : '') +
+            (day ? ' · Day ' + day : ''),
+          key,
+        ),
+      );
+    }
+    saved.hidden = saved.options.length === 1;
+    const past = [];
+    let staged = active,
+      preview = staged,
+      editing = -1,
+      pattern = 0,
+      focus = selected,
+      copy,
+      removed = false,
       mode = 'regions',
       chosen = new Set(),
       points = [],
@@ -734,14 +873,13 @@
       originalId,
       regionPaths = [],
       currentPath,
-      stored,
       oldName,
       oldCapital;
-    try {
-      stored = recipe(read().previous || []);
-    } catch {
-      stored = [];
-    }
+    const relief = new Image();
+    relief.src = root.AtlasArt.earth;
+    relief.onload = () => {
+      if (dialog.open && current) paint();
+    };
     const pathCache = new Map();
     function getPath(path) {
       if (!pathCache.has(path)) pathCache.set(path, new Path2D(path));
@@ -785,14 +923,14 @@
         g.lineTo(x + w / k / 2, i * dx);
       }
       g.stroke();
-      for (const [poly, col] of lines) {
-        g.fillStyle = col;
+      for (const [poly, col, code] of lines) {
+        g.fillStyle = transfer && neighbor.value === code ? '#41998d' : col;
         g.strokeStyle = '#102f43';
         g.lineWidth = 1 / k;
         g.fill(poly, 'evenodd');
         g.stroke(poly);
       }
-      g.fillStyle = mode === 'extra' ? color.value : '#91b5ae';
+      g.fillStyle = mode === 'extra' ? color.value : '#8caac0';
       g.fill(currentPath, 'evenodd');
       g.save();
       g.clip(currentPath, 'evenodd');
@@ -813,6 +951,13 @@
         g.fill('evenodd');
       }
       g.restore();
+      if (relief.naturalWidth) {
+        g.save();
+        g.globalAlpha = 0.48;
+        g.globalCompositeOperation = 'soft-light';
+        g.drawImage(relief, 0, 0, WIDTH, HEIGHT);
+        g.restore();
+      }
       g.strokeStyle = '#c9e4d9';
       g.lineWidth = 1.25 / k;
       g.stroke(currentPath);
@@ -836,12 +981,14 @@
         g.fillStyle = '#ffda8b';
         for (const [px, py] of points) {
           g.beginPath();
-          g.arc(px, py, 3.8 / k, 0, Math.PI * 2);
+          g.arc(px, py, 4.5 / k, 0, Math.PI * 2);
+          g.strokeStyle = '#122837';
+          g.stroke();
           g.fill();
         }
       }
       g.restore();
-      const labels = [];
+      const labels = [[72, 35, 70]];
       function label(p, region) {
         const a = (p.x - x) * k + w / 2,
           b = (p.y - y) * k + h / 2,
@@ -872,14 +1019,26 @@
           g.stroke();
         }
       }
-      if (mode === 'regions') for (const [i] of regionPaths) if (chosen.has(i)) label(places.regions[i], true);
-      for (const city of localCities) label(city, false);
-      if (mode === 'regions') for (const [i] of regionPaths) if (!chosen.has(i)) label(places.regions[i], true);
+      for (const n of preview.board.NATIONS)
+        if (n.custom || (transfer && n.code === neighbor.value)) label(n, true);
+      if (mode === 'regions')
+        for (const [i] of regionPaths) if (chosen.has(i)) label(places.regions[i], true);
+      if (mode === 'regions')
+        for (const [i] of regionPaths) if (!chosen.has(i)) label(places.regions[i], true);
+      const limit = mode === 'extra' ? 18 : mode === 'regions' ? 8 : 20;
+      let count = 0;
+      for (const city of localCities) {
+        const before = labels.length;
+        label(city, false);
+        if (before !== labels.length && ++count === limit) break;
+      }
       const summary =
         mode === 'extra'
           ? current.name
-          : current.name + '  ·  ' + (mode === 'draw' ? points.length + ' corners' : chosen.size + ' selected');
-      el('.ws-maptext').textContent = summary + '  ·  Drag to pan, pinch or use + and − to zoom';
+          : current.name +
+            '  ·  ' +
+            (mode === 'draw' ? points.length + ' corners' : chosen.size + ' selected');
+      el('.ws-maptext').textContent = summary + '  ·  Drag to pan, pinch to zoom';
     }
     function list() {
       const host = el('.ws-list');
@@ -905,43 +1064,73 @@
           : mode === 'draw'
             ? points.length >= 3
             : chosen.size > 0;
-      btn('stage').disabled = !ready;
+      btn('stage').disabled = !ready || (transfer && !neighbor.value);
       btn('undo').disabled = btn('clear').disabled = !points.length;
-      btn('apply').disabled = matches(preview.design);
+      btn('apply').disabled = editing >= 0 || matches(staged.design) || points.length > 0 || chosen.size > 0;
+      btn('revert').disabled = !past.length || editing >= 0;
       const first = chosen.size ? places.regions[chosen.values().next().value] : null;
-      const suggested = mode === 'extra' ? current.name : first?.name || '';
+      const suggested =
+        mode === 'extra'
+          ? current.name
+          : first?.name || (mode === 'draw' && ready ? 'New ' + current.name.slice(0, 33) : '');
       const city =
         mode === 'extra' ? current.cities[0] : first && localCities.find((c) => c.region === first.name);
       if (!name.value || name.value === oldName) name.value = suggested;
-      if (!capital.value || capital.value === oldCapital)
-        capital.value = city?.name || (suggested ? suggested + ' City' : '');
+      const suggestedCapital = (city?.name || (suggested ? suggested + ' City' : '')).slice(0, 46);
+      if (!capital.value || capital.value === oldCapital) capital.value = suggestedCapital;
       oldName = suggested;
-      oldCapital = city?.name || (suggested ? suggested + ' City' : '');
+      oldCapital = suggestedCapital;
+      if (ready && !btn('stage').disabled)
+        note(
+          transfer
+            ? 'The highlighted land will join ' + indexByCode.get(neighbor.value).name + '.'
+            : 'Choose a name, capital and flag color, then save the change.',
+        );
+      el('.ws-swatch img').src = flag(color.value, pattern);
       paint();
     }
-    function reset() {
-      chosen.clear();
-      points = [];
-      name.value = '';
-      capital.value = '';
+    function reset(item = null) {
+      chosen = new Set(item?.regions || []);
+      points = item?.points?.map((p) => [...p]) || [];
       filter.value = '';
-      color.value = palette[preview.design.length % palette.length];
+      oldName = oldCapital = name.value = capital.value = '';
+      color.value = item?.color || (transfer ? '#51cbb6' : palette[staged.design.length % palette.length]);
+      pattern = item?.pattern || 0;
       originalId = +source.value;
       current = mode === 'extra' ? territories[+extra.value] : preview.board.NATIONS[originalId];
       currentPath = getPath(current.path);
       const used = new Set(preview.design.flatMap((item) => item.regions || []));
       lines = preview.board.NATIONS.filter((n) => n !== current).map((n) => [
         getPath(n.path),
-        n.custom ? n.color : '#3e6570',
+        n.custom ? n.color : '#426479',
+        n.code,
       ]);
       regionPaths = (regionIds.get(current.code) || [])
         .filter((i) => !used.has(i))
         .map((i) => [i, getPath(places.regions[i].path)]);
       regionPaths.sort(([i], [j]) => places.regions[i].name.localeCompare(places.regions[j].name));
+      const noRegions = regionPaths.length < 1 || regionIds.get(current.code)?.length === 1;
+      if (mode === 'regions' && noRegions && !item) mode = 'draw';
+      btn('regions').disabled = noRegions && mode !== 'extra' && !item?.regions;
       localCities =
         mode === 'extra'
           ? current.cities
           : preview.places.cities.filter((c) => c.code === current.code).sort((a, b) => b.pop - a.pop);
+      neighbor.replaceChildren();
+      if (transfer) {
+        const n = original[originalId];
+        for (const id of n.neighbors.filter((i) => !n.seaNeighbors.includes(i)))
+          neighbor.add(new Option(original[id].name, original[id].code));
+        if (item?.into) neighbor.value = item.into;
+        if (!neighbor.options.length) neighbor.add(new Option('No land neighbors', ''));
+      }
+      el('.ws-into').hidden = !transfer;
+      el('.ws-identity').hidden = transfer;
+      btn('extra').hidden = transfer;
+      btn('stop').hidden = editing < 0;
+      btn('stage').textContent = editing >= 0 ? 'Save changes' : transfer ? 'Move border' : 'Add to map';
+      for (const key of ['create', 'transfer'])
+        btn(key).setAttribute('aria-pressed', String(transfer === (key === 'transfer')));
       el('.ws-picker').hidden = mode !== 'regions';
       el('.ws-draw').hidden = mode !== 'draw';
       el('.ws-base').hidden = mode === 'extra';
@@ -950,31 +1139,82 @@
         btn(key).setAttribute('aria-pressed', String(mode === key));
       el('.ws-help').textContent =
         mode === 'regions'
-          ? 'Select one or more regions in the list or on the map.'
+          ? 'Click regions on the map or in the list.'
           : mode === 'draw'
-            ? 'Click at least three corners. Only land inside the source country will change.'
-            : 'Give a territory outside the original roster its own place in your game. The labels follow Natural Earth.';
+            ? 'Click 3 or more corners. Drag dots to reshape. Only land in the chosen country changes.'
+            : 'Turn an island or territory into a playable country.';
       const tags = el('.ws-tags');
       tags.replaceChildren();
-      preview.design.forEach((item, i) => {
+      staged.design.forEach((change, i) => {
+        const group = document.createElement('div');
         const b = document.createElement('button');
-        b.dataset.ws = 'remove';
+        const label = describe(change);
+        b.dataset.ws = 'change';
         b.dataset.id = String(i);
-        b.title = 'Remove ' + item.name;
-        b.className = 'secondary';
-        b.textContent = item.name + '  ×';
-        b.style.borderLeft = '5px solid ' + item.color;
-        tags.append(b);
+        b.title = 'Edit ' + label;
+        b.setAttribute('aria-pressed', String(editing === i));
+        b.textContent = '✎  ' + label;
+        group.style.borderLeft = '5px solid ' + (change.color || '#51cbb6');
+        const remove = document.createElement('button');
+        remove.dataset.ws = 'remove';
+        remove.dataset.id = String(i);
+        remove.title = 'Remove ' + label;
+        remove.setAttribute('aria-label', remove.title);
+        remove.textContent = '×';
+        group.append(b, remove);
+        tags.append(group);
       });
-      if (!preview.design.length) tags.textContent = 'Add a country to start a custom map.';
+      if (!staged.design.length) tags.textContent = 'Your new countries and borders will appear here.';
       btn('original').hidden = !active.design.length;
-      btn('previous').hidden = !!active.design.length || !stored.length;
-      note('Changes apply only to this game. Original borders stay available.');
+      note('Your current map stays saved. Try a new design here.');
+      if (transfer && !neighbor.value) note('Choose a country that shares a land border.', true);
       if (mode === 'extra' && preview.design.some((i) => i.territory === +extra.value))
-        note('This territory is already on the map.');
+        note('Already added. Click the country under Map changes to edit it.');
       list();
       fit();
       draft();
+      if (item?.name) {
+        name.value = item.name;
+        capital.value = item.capital;
+        oldName = oldCapital = '';
+      }
+    }
+    function cancelEdit() {
+      preview = staged;
+      editing = -1;
+    }
+    function edit(i) {
+      const item = staged.design[i];
+      // Replay only the changes before this one so the piece is available again.
+      preview = compile(staged.design.slice(0, i));
+      editing = i;
+      transfer = !!item.into;
+      mode = item.territory != null ? 'extra' : item.regions ? 'regions' : 'draw';
+      if (mode === 'extra') extra.value = String(item.territory);
+      else source.value = String(indexByCode.get(item.source).id);
+      reset(item);
+      el('.ws-tags [data-id="' + i + '"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function stage(next, index, removing = false) {
+      const result = compile(next);
+      past.push({ design: staged.design, focus, removed });
+      staged = result;
+      if (removing && index < active.design.length) removed = true;
+      const item = next[index];
+      focus = removing
+        ? +source.value
+        : item.into
+          ? indexByCode.get(item.into).id
+          : original.length + next.slice(0, index).filter((d) => !d.into).length;
+      cancelEdit();
+      reset();
+      if (!removing)
+        el('.ws-tags [data-id="' + index + '"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      note(
+        removing
+          ? 'Removed from this design. Undo brings it back.'
+          : describe(item) + ' saved in preview. Choose Play this map or edit another country.',
+      );
     }
     function toggle(i) {
       if (chosen.has(i)) chosen.delete(i);
@@ -982,18 +1222,41 @@
       el('.ws-list [data-id="' + i + '"]')?.setAttribute('aria-pressed', String(chosen.has(i)));
       draft();
     }
-    function confirm(design) {
-      target = compile(design);
-      const resumed = !!localStorage.getItem(target.worldKey);
+    function confirm(design, edited = false) {
+      target = edited ? staged : compile(design);
+      const resumed = localStorage.getItem(target.worldKey) != null;
+      const fresh = !resumed && edited && target.design.length;
+      copy = fresh && fork && !removed ? fork(target, focus) : null;
+      const choice = target.board.NATIONS[focus]?.name;
       el('.ws-check h2').textContent = target.design.length
-        ? 'Play this custom map?'
-        : 'Restore original borders?';
+        ? 'Play this map?'
+        : 'Return to the original map?';
       el('.ws-check p').textContent =
-        'Your current campaign stays saved with its borders. ' +
-        (resumed ? 'Resume the campaign for this map.' : 'Choose a new home on this map.') +
-        (math ? ' Math progress follows you.' : '') + ' The game will reload.';
+        'Your current map stays saved in My maps. ' +
+        (resumed
+          ? 'Open the existing save for this map.'
+          : copy
+            ? 'Keep your progress in a separate copy, or start over and choose your home. New countries start independent.'
+            : fresh && fork
+              ? 'This design needs a fresh start. Your original campaign stays available.'
+              : 'Choose a home country on this map.') +
+        (math ? ' Math progress follows you.' : '');
+      btn('copy').hidden = !copy;
+      if (copy) btn('copy').textContent = 'Continue a copy · Day ' + copy.s.day;
+      btn('confirm').textContent = resumed
+        ? 'Open saved map'
+        : fresh && choice
+          ? 'Start fresh · ' + choice
+          : 'Switch map';
+      btn('confirm').className = copy ? 'secondary' : 'primary';
       el('.ws-check').hidden = false;
-      btn('confirm').focus();
+      for (const section of dialog.children) section.inert = !section.matches('.ws-check');
+      btn(copy ? 'copy' : 'confirm').focus();
+    }
+    function dismiss() {
+      el('.ws-check').hidden = true;
+      for (const section of dialog.children) section.inert = false;
+      btn('apply').focus();
     }
     function zoom(f, px = view.w / 2, py = view.h / 2) {
       const old = view.k;
@@ -1009,7 +1272,9 @@
     navigation?.(canvas, {
       mode: () => controls,
       zoom,
-      start: () => { if (panning) panning.moved = true; },
+      start: () => {
+        if (panning) panning.moved = true;
+      },
       pan(dx, dy) {
         view.x += dx / view.k;
         view.y += dy / view.k;
@@ -1017,14 +1282,34 @@
       },
     });
     canvas.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
-      panning = { start: position(e), last: position(e) };
+      const start = position(e);
+      const corner =
+        mode === 'draw'
+          ? points.findIndex(
+              ([a, b]) =>
+                Math.hypot(
+                  (a - view.x) * view.k + view.w / 2 - start[0],
+                  (b - view.y) * view.k + view.h / 2 - start[1],
+                ) <= 10,
+            )
+          : -1;
+      panning = { start, last: start, corner };
     };
     canvas.onpointermove = (e) => {
       if (!panning) return;
       const [x, y] = position(e);
       if (!panning.moved && Math.hypot(panning.start[0] - x, panning.start[1] - y) < 4) return;
       panning.moved = true;
+      if (panning.corner >= 0) {
+        points[panning.corner] = [
+          Math.max(0, Math.min(WIDTH, view.x + (x - view.w / 2) / view.k)),
+          Math.max(0, Math.min(HEIGHT, view.y + (y - view.h / 2) / view.k)),
+        ];
+        paint();
+        return;
+      }
       view.x += (panning.last[0] - x) / view.k;
       view.y += (panning.last[1] - y) / view.k;
       panning.last = [x, y];
@@ -1032,7 +1317,7 @@
     };
     canvas.onpointercancel = () => (panning = null);
     canvas.onpointerup = (e) => {
-      const click = panning && !panning.moved;
+      const click = panning && !panning.moved && panning.corner < 0;
       panning = null;
       if (!click) return;
       const [x, y] = position(e),
@@ -1049,11 +1334,26 @@
         const record = regionPaths.find(([, p]) => g.isPointInPath(p, a, b, 'evenodd'));
         g.restore();
         if (record) toggle(record[0]);
+        else note('Click a region in ' + current.name + ' or change the source country.', true);
       }
     };
     filter.oninput = list;
-    color.oninput = paint;
-    source.onchange = extra.onchange = reset;
+    color.oninput = () => {
+      el('.ws-swatch img').src = flag(color.value, pattern);
+      paint();
+    };
+    neighbor.onchange = draft;
+    source.onchange = extra.onchange = () => reset();
+    saved.onchange = () => {
+      const key = saved.value;
+      saved.value = '';
+      if (!key) return;
+      try {
+        confirm(key === originalKey ? [] : library.get(key));
+      } catch {
+        note('Unable to open this map. Your current save is unchanged.', true);
+      }
+    };
     dialog.onclick = (e) => {
       e.stopPropagation();
       const button = e.target.closest('[data-ws]');
@@ -1065,23 +1365,52 @@
           dialog.close();
           return;
         }
-        if (key === 'cancel') {
-          el('.ws-check').hidden = true;
-          btn('apply').focus();
-          return;
-        }
-        if (key === 'confirm') {
+        if (key === 'cancel') return dismiss();
+        if (key === 'confirm' || key === 'copy') {
           save?.();
-          activate(target.design);
+          activate(target.design, key === 'copy' ? copy : null);
+          if (target === staged) {
+            try {
+              sessionStorage.setItem(target.worldKey + '.focus', String(focus));
+            } catch {}
+          }
           location.reload();
           return;
         }
-        if (key === 'apply') return confirm(preview.design);
-        if (key === 'previous') return confirm(stored);
+        if (key === 'apply') return confirm(staged.design, true);
         if (key === 'original') return confirm([]);
+        if (key === 'change') return edit(i);
+        if (key === 'pattern') {
+          pattern = (pattern + 1) % patterns.length;
+          color.oninput();
+          return;
+        }
+        if (key === 'revert') {
+          const snapshot = past.pop();
+          staged = compile(snapshot.design);
+          focus = snapshot.focus;
+          removed = snapshot.removed;
+          cancelEdit();
+          reset();
+          return note('Last map change undone.');
+        }
+        if (['create', 'transfer', 'stop'].includes(key)) {
+          if (key !== 'stop' && editing < 0 && transfer === (key === 'transfer')) return;
+          cancelEdit();
+          if (key !== 'stop') transfer = key === 'transfer';
+          if (transfer && mode === 'extra') mode = 'regions';
+          reset();
+          return;
+        }
         if (['regions', 'draw', 'extra'].includes(key)) {
+          if (mode === key) return;
+          const values = [name.value, capital.value, color.value, pattern];
           mode = key;
           reset();
+          if (editing >= 0 && !transfer) {
+            [name.value, capital.value, color.value, pattern] = values;
+            color.oninput();
+          }
           return;
         }
         if (key === 'plus' || key === 'minus') return zoom(key === 'plus' ? 1.55 : 1 / 1.55);
@@ -1094,28 +1423,32 @@
           return;
         }
         if (key === 'remove') {
-          preview = compile(preview.design.filter((_, j) => j !== i));
-          reset();
-          return;
+          return stage(
+            staged.design.filter((_, j) => j !== i),
+            i,
+            true,
+          );
         }
         if (key === 'stage') {
-          if (!name.value.trim() || !capital.value.trim())
+          if (!transfer && (!name.value.trim() || !capital.value.trim()))
             return note('Name your new country and its capital.', true);
           const area =
             mode === 'extra'
               ? { territory: +extra.value }
               : { source: current.code, ...(mode === 'regions' ? { regions: [...chosen] } : { points }) };
-          preview = compile([
-            ...preview.design,
-            { name: name.value, capital: capital.value, color: color.value, ...area },
-          ]);
-          reset();
-          note(preview.design.at(-1).name + ' added. Choose Play this map to save the new borders.');
+          const next = staged.design.slice();
+          const index = editing >= 0 ? editing : next.length;
+          next[index] = transfer
+            ? { into: neighbor.value, ...area }
+            : { name: name.value, capital: capital.value, color: color.value, pattern, ...area };
+          stage(next, index);
         }
       } catch (err) {
-        el('.ws-check').hidden = true;
+        if (!el('.ws-check').hidden) dismiss();
         note(
-          err.name === 'Error' ? err.message : 'Could not save this map. Check browser storage and try again.',
+          err.name === 'Error'
+            ? err.message
+            : 'Could not save this map. Check browser storage and try again.',
           true,
         );
       }
@@ -1128,11 +1461,14 @@
     dialog.oncancel = (e) => {
       if (!el('.ws-check').hidden) {
         e.preventDefault();
-        el('.ws-check').hidden = true;
+        dismiss();
       }
     };
     dialog.showModal();
-    reset();
+    if (selectedLand?.custom && !transfer) {
+      const items = active.design.filter((d) => !d.into);
+      edit(active.design.indexOf(items[selected - original.length]));
+    } else reset();
     observer.observe(canvas);
   }
 

@@ -1,3 +1,6 @@
+import { disc, polygon, backdrop } from './pachinko-scenery.mjs';
+import { courses, placePegs, nextCourse, visitCourse, getTour, saveTour } from './pachinko-boards.mjs';
+
 // Royal Pachinko. The aim guide and live board use the same fixed-step physics.
 const width = 450,
   height = 454,
@@ -12,27 +15,8 @@ const stars = 10,
   turns = 7,
   step = 1 / 180;
 
-export function newBoard(seed = 0) {
-  const pegs = [];
-  for (let row = 0; row < 7; row++) {
-    const count = row % 2 ? 7 : 6;
-    for (let col = 0; col < count; col++) {
-      const offset = col - (count - 1) / 2;
-      const x = width / 2 + 59 * offset;
-      const y = 90 + row * 46 + Math.cos(offset * 1.8) * 7;
-      pegs.push({ x, y, r: 9, star: false, hit: false });
-    }
-  }
-  // Keep the stars spread across both flanks and the center.
-  const layout = [
-    [1, 4, 7, 11, 21, 29, 15, 38, 25, 42],
-    [1, 9, 15, 18, 26, 36, 33, 23, 5, 40],
-    [8, 4, 13, 22, 30, 34, 1, 37, 27, 39],
-    [0, 3, 9, 14, 24, 32, 29, 42, 17, 35],
-  ][(seed >>> 1) % 4];
-  for (const i of layout) Object.assign(pegs[i], { star: true, r: 14 });
-  if (seed & 1) for (const peg of pegs) peg.x = width - peg.x;
-  return { pegs, balls: turns, hits: 0, ball: null, time: 0, done: false };
+export function newBoard(seed = 0, course = (seed >>> 0) % courses.length) {
+  return { course, pegs: placePegs(course, seed), balls: turns, hits: 0, ball: null, time: 0, done: false };
 }
 
 export function aimAt(x, y) {
@@ -109,30 +93,17 @@ function guide(board, angle) {
   let bounce = null;
   for (let i = 0; i < 130; i++) {
     const hit = tick(copy);
-    if (!copy.ball) break;
     if (hit?.peg) {
       if (bounce) break;
       bounce = hit.peg;
     }
+    if (!copy.ball) break;
     if (i % 5 === 0) dots.push({ x: copy.ball.x, y: copy.ball.y, bounced: !!bounce });
   }
   return { dots, bounce };
 }
 
 const tau = Math.PI * 2;
-function disc(ctx, x, y, size, fill) {
-  ctx.beginPath();
-  ctx.arc(x, y, size, 0, tau);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-function polygon(ctx, points, color) {
-  ctx.beginPath();
-  for (let j = 0; j < points.length; j += 2) ctx.lineTo(points[j], points[j + 1]);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
 function star(ctx, x, y, r, fill) {
   const points = [];
   for (let i = 0; i < 10; i++) {
@@ -162,46 +133,9 @@ function canvas(w, h) {
   return ctx;
 }
 
-// Render the lights and carnival skyline once per round, including at high DPI.
-function fairground() {
+function fairground(course) {
   const ctx = canvas(width, height);
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#122049');
-  sky.addColorStop(0.45, '#273666');
-  sky.addColorStop(0.87, '#804976');
-  sky.addColorStop(1, '#e4897d');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, width, height);
-  for (let i = 0; i < 130; i++) {
-    disc(ctx, (i * 137.31) % width, ((i * i * 1.13) % 380) + 30, i % 4 ? 0.9 : 1.6, '#f1f9ff55');
-  }
-  for (const x of [77, 365]) {
-    ctx.save();
-    ctx.translate(x, 380);
-    ctx.scale(x === 77 ? 0.75 : 1, x === 77 ? 0.75 : 1);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#37285594';
-    ctx.beginPath();
-    ctx.arc(0, 0, 72, 0, tau);
-    ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-      ctx.rotate(tau / 12);
-      ctx.fillStyle = '#422d5b94';
-      ctx.fillRect(-1, -72, 2, 72);
-      disc(ctx, 0, -72, 6, '#432b59bf');
-      disc(ctx, 0, -72, 2.5, '#ffd891bb');
-    }
-    ctx.restore();
-  }
-  for (let i = 0; i < 9; i++) {
-    const x = i * 60 - 14;
-    const y = 380 + (i % 3) * 10;
-    polygon(ctx, [x, y, x + 50, 425, x - 50, 425], i % 2 ? '#a84666' : '#5d3f74');
-    polygon(ctx, [x, y, x + 14, 425, x - 14, 425], '#ffd9975c');
-    ctx.fillStyle = '#624665';
-    ctx.fillRect(x - 1, y - 20, 2, 20);
-    polygon(ctx, [x, y - 22, x + 18, y - 17, x, y - 12], '#f6b766');
-  }
+  backdrop(ctx, courses[course]);
   ctx.fillStyle = '#241935';
   ctx.fillRect(0, bucketY, width, height - bucketY);
   for (let i = 0; i < width; i += 18) disc(ctx, i, 424, 2, '#ebb674');
@@ -265,11 +199,18 @@ function drawBucket(ctx, time) {
 }
 
 export function mount(root, { finish, sound, motion, seed }) {
-  const board = newBoard(seed);
+  const tour = getTour();
+  let board, sky;
+  let streak = 0,
+    newCrown = false;
   root.innerHTML = `
     <div class="pk-machine">
       <canvas width="900" height="908" tabindex="0" aria-label="Festival board. Aim with the arrow keys and press Space to launch."></canvas>
       <div class="pk-side">
+        <div class="pk-tour">
+          <div class="pk-label"><span>Choose a board</span><b></b></div>
+          <select aria-label="Choose a board before the first launch"></select>
+        </div>
         <div class="pk-score">
           <div class="pk-label">Festival stars <b class="pk-stars"></b></div>
           <div class="pk-meter"><i></i></div>
@@ -280,23 +221,23 @@ export function mount(root, { finish, sound, motion, seed }) {
           <div class="pk-balls" aria-hidden="true"></div>
         </div>
         <div class="pk-help">
-          <div><i>★</i>Clear all 10 stars for Festival Fever and +50% happiness.</div>
-          <div><i>+1</i>Land in the moving bucket for a free ball.</div>
+          <div><i>★</i>Hit all 10 stars for a crown and +50% happiness.</div>
+          <div><i>+1</i>Catch a ball in the moving bucket to keep it.</div>
         </div>
         <div class="pk-actions">
           <div class="pk-message" role="status"></div>
           <button type="button" class="primary pk-launch">Launch ball</button>
-          <small>Arrow keys to aim · Space to fire</small>
+          <small>← → Aim · Space to fire</small>
         </div>
       </div>
     </div>`;
   const el = (selector) => root.querySelector(selector);
   const field = el('canvas');
+  const picker = el('.pk-tour select');
   const button = el('.pk-launch');
   const ctx = field.getContext('2d');
   ctx.scale(2, 2);
-  const sky = fairground(),
-    gold = pegSprite(true),
+  const gold = pegSprite(true),
     blue = pegSprite(false);
   let angle = 0;
   let preview;
@@ -307,10 +248,40 @@ export function mount(root, { finish, sound, motion, seed }) {
     stopped = false,
     ending = 0;
   const particles = [];
+  const trail = [];
   const controller = new AbortController();
   const signal = controller.signal;
   const on = (target, event, fn) => target.addEventListener(event, fn, { signal });
 
+  function showCrowns(crowns) {
+    const counter = el('.pk-tour b');
+    counter.textContent = '♛ ' + crowns.length + '/' + courses.length;
+    counter.setAttribute('aria-label', crowns.length + ' of ' + courses.length + ' crowns won');
+    picker.innerHTML = courses
+      .map(
+        ({ name }, i) => '<option value="' + i + '">' + (crowns.includes(i) ? '♛ ' : '') + name + '</option>',
+      )
+      .join('');
+    picker.value = String(board.course);
+  }
+  function start(course) {
+    board = newBoard(seed, course);
+    sky = fairground(course);
+    // Only the last course picked counts, even if you preview all eight.
+    const crowns = getTour().crowns;
+    saveTour(visitCourse(tour.visited, course), crowns);
+    showCrowns(crowns);
+    for (const peg of board.pegs) {
+      if (!peg.star) continue;
+      aim(aimAt(peg.x, peg.y));
+      if (preview.bounce?.star) break;
+    }
+    update('Tap a star to launch.');
+    draw(0);
+  }
+  on(picker, 'change', () => {
+    if (!picker.disabled) start(Number(picker.value));
+  });
   function update(message) {
     el('.pk-stars').textContent = board.hits + ' / ' + stars;
     el('.pk-prize b').textContent = '+' + boost(board.hits) + '%';
@@ -328,6 +299,9 @@ export function mount(root, { finish, sound, motion, seed }) {
   }
   function shoot() {
     if (document.hidden || stopped || !launch(board, angle)) return;
+    streak = 0;
+    picker.disabled = true;
+    el('.pk-tour span').textContent = 'Your board';
     field.focus({ preventScroll: true });
     sound(345);
     update('Watch it bounce!');
@@ -368,6 +342,7 @@ export function mount(root, { finish, sound, motion, seed }) {
   on(field, 'pointercancel', cancelPointer);
   on(button, 'click', shoot);
   on(root, 'keydown', (e) => {
+    if (e.target === picker) return;
     if (!['ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(e.key)) return;
     e.preventDefault();
     if (board.ball || board.done) return;
@@ -395,13 +370,23 @@ export function mount(root, { finish, sound, motion, seed }) {
     if (peg) {
       burst(peg.x, peg.y, peg.star);
       if (peg.star) {
+        streak++;
         sound(460 + board.hits * 50);
-        update('Festival star! +5% happiness');
+        update(streak > 1 ? streak + ' stars in one shot!' : 'Festival star! +5%');
       } else sound(250 + board.hits * 20);
     }
     if (board.done) {
       const fever = board.hits === stars;
-      if (fever) for (let i = 0; i < 7; i++) burst(45 + i * 60, 145 + (i % 2) * 160, true);
+      if (fever) {
+        for (let i = 0; i < 7; i++) burst(45 + i * 60, 145 + (i % 2) * 160, true);
+        const latest = getTour();
+        if (!latest.crowns.includes(board.course)) {
+          newCrown = true;
+          const crowns = [...latest.crowns, board.course];
+          saveTour(latest.visited, crowns);
+          showCrowns(crowns);
+        }
+      }
       sound(fever ? 1290 : 510);
       update(fever ? 'Festival Fever!' : 'Festival complete!');
     } else if (!peg) {
@@ -443,7 +428,15 @@ export function mount(root, { finish, sound, motion, seed }) {
     disc(ctx, 0, 0, 15, '#29305d');
     if (aiming) pearl(ctx, 0, 0);
     ctx.restore();
-    if (board.ball) pearl(ctx, board.ball.x, board.ball.y);
+    if (board.ball) {
+      if (motion) {
+        trail.push([board.ball.x, board.ball.y]);
+        if (trail.length > 8) trail.shift();
+        for (let i = 0; i < trail.length - 1; i++)
+          disc(ctx, trail[i][0], trail[i][1], 1 + i * 0.77, streak > 1 ? '#ffbf69a0' : '#e9fcff66');
+      }
+      pearl(ctx, board.ball.x, board.ball.y);
+    } else trail.length = 0;
     drawBucket(ctx, board.time);
     if (board.done) {
       const fever = board.hits === stars;
@@ -451,6 +444,7 @@ export function mount(root, { finish, sound, motion, seed }) {
       ctx.fillRect(0, 0, width, height);
       paint(ctx, width / 2, 213, fever ? 'Festival Fever!' : 'Festival complete!', 35, '#ffda7e');
       paint(ctx, width / 2, 256, '+' + boost(board.hits) + '% happiness', 23, '#fff4df');
+      if (newCrown) paint(ctx, width / 2, 158, '♛ ' + courses[board.course].name, 23, '#ffda7e');
     }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -490,9 +484,12 @@ export function mount(root, { finish, sound, motion, seed }) {
           finish({
             boost: boost(board.hits),
             summary:
-              board.hits === stars
-                ? 'Festival Fever! All 10 stars cleared.'
-                : board.hits + ' of 10 stars cleared.',
+              (board.hits === stars ? 'Festival Fever! ' : '') +
+              courses[board.course].name +
+              ' · ' +
+              board.hits +
+              ' of 10 stars cleared.' +
+              (newCrown ? ' You won a new crown!' : ''),
           });
           return;
         }
@@ -504,10 +501,7 @@ export function mount(root, { finish, sound, motion, seed }) {
     prev = null;
     pointer = null;
   });
-  const first = board.pegs.find((p) => p.star);
-  aim(aimAt(first.x, first.y));
-  update('Tap a star to launch.');
-  draw(0);
+  start(nextCourse(tour.visited, seed));
   field.focus({ preventScroll: true });
   frame = requestAnimationFrame(loop);
   return cleanup;

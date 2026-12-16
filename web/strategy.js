@@ -89,7 +89,7 @@
   const divided = new Set(nations.filter((n) => n.custom && n.parent != null).map((n) => n.parent));
   const limits = nations.map((n) => {
     const area =
-      (!n.custom && !divided.has(n.id) && profiles?.get(n.code)?.area?.value) || mappedArea(n.path);
+      (!n.custom && !n.redrawn && !divided.has(n.id) && profiles?.get(n.code)?.area?.value) || mappedArea(n.path);
     const slots = 2 + [10000, 100000, 300000, 500000].filter((threshold) => area >= threshold).length;
     return { slots, capacity: 40 + slots * 10, recovery: 5 };
   });
@@ -1221,7 +1221,6 @@
   const squadKey = (name) => clean(name).toLowerCase();
   const citizens = makeCitizens({
     nations,
-    total,
     name,
     story,
     medal,
@@ -1791,6 +1790,7 @@
           target,
         );
         resolveBattle(s, guards, owner, target, true, reports);
+        if (reports.length > start) citizens.defended(s, target);
         medal(s, 'Peacekeeper');
       } else {
         changeOwner(s, target, owner);

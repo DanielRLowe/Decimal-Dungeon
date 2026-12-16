@@ -224,7 +224,7 @@ export function preferences({ s, prefs, clock, btn, icon, difficulty }) {
     '<div class="' +
     (s ? 'pair' : '') +
     '">' +
-    btn('borders', icon('Map') + ' Edit borders', 'secondary full') +
+    btn('borders', icon('Map') + ' Create countries & edit borders', 'secondary full') +
     (s ? btn('new', icon('RotateCcw') + ' New world', 'secondary full') : '') +
     '</div>' +
     btn('about', icon('Info') + ' About Atlas Command', 'textlink full') +

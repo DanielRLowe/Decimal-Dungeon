@@ -8,6 +8,7 @@ import { paintPlaces, paintNames, placesIn, regionPath } from './places.js';
 import { Table } from './scene.js';
 import { Globe } from './globe.js';
 import { drawFacilities, facilityHint, facilityRows } from './facility-markers.js';
+import { alertBudget, mapAlerts, moodHint } from './map-alerts.mjs';
 import {
   wrapX,
   shortestX,
@@ -253,7 +254,9 @@ export class AtlasMap {
     }
     const defense = data.layer === 'Defense';
     this.duty = data.s ? S.guardDuty(data.s) : new Map();
-    this.borders = new Map(defense ? (data.defense || []).map((b) => [b.id, b]) : []);
+    this.borders = new Map(
+      (data.defense || []).filter((b) => defense || b.due != null).map((b) => [b.id, b]),
+    );
     this.enclosed = new Map(
       defense || (data.layer === 'Political' && !data.bordersOnly)
         ? (data.enclosures || []).map((e) => [e.id, e])
@@ -261,25 +264,7 @@ export class AtlasMap {
     );
     // A countdown only changes the canvas overlay. Repaint the terrain
     // texture when a border actually changes category.
-    const moods = (data.s?.countries ?? [])
-      .flatMap((c, id) => {
-        if (data.s.owners[id] !== 0) return [];
-        if (c.rebels || c.unrest || c.happiness >= 80)
-          return [{ id, rebels: c.rebels, unrest: c.unrest, golden: c.happiness >= 80 }];
-        return [];
-      })
-      .sort(
-        (a, b) =>
-          Number(b.id === data.selected) - Number(a.id === data.selected) ||
-          b.rebels - a.rebels ||
-          a.unrest - b.unrest,
-      );
-    this.badges = [
-      ...Array.from(this.borders.values()).filter((b) => b.due != null),
-      ...moods.filter((c) => !c.golden),
-      ...Array.from(this.enclosed.values()).filter((e) => e.eligible),
-      ...moods.filter((c) => c.golden),
-    ];
+    this.badges = mapAlerts(data, this.borders, this.enclosed, S.citizens);
     this.order =
       data.moving?.length && data.target != null ? S.previewOrder(data.s, data.moving, data.target) : null;
     this.contested = new Set(data.s?.attacks?.map((a) => a.to));
@@ -297,10 +282,7 @@ export class AtlasMap {
       data.spot?.id,
       data.front.join(),
       data.s?.owners.join(),
-      moods
-        .filter((c) => c.rebels)
-        .map((c) => c.id)
-        .join(),
+      data.s?.countries.flatMap((c, id) => (c.rebels ? [id] : [])).join(),
       data.s?.factions[0].color,
       data.s?.factions[0].name,
       defense && Array.from(this.borders, ([id, b]) => id + borderColor(b)).join(),
@@ -346,21 +328,15 @@ export class AtlasMap {
   }
   borderHint(id) {
     const c = this.data.s?.countries[id];
-    if (c && (c.rebels || c.unrest || c.happiness >= 80)) {
-      const text = c.rebels
-        ? c.rebels + ' rebels · Click to reclaim'
-        : c.unrest
-          ? 'Unrest · ' + c.unrest + ' turns until rebellion'
-          : 'Golden Age · +25% production';
-      return { name: this.name(id) + ' · ' + c.happiness + '%', label: text };
-    }
     const b = this.borders.get(id);
     const e = this.enclosed.get(id);
+    const mood = c && this.data.s.owners[id] === 0 && moodHint(c, S.citizens.urgent);
+    if (mood && b?.due == null) return { name: this.name(id) + ' · ' + c.happiness + '%', label: mood };
     if (b) {
       const guards = b.guards ? b.guards + (b.guards === 1 ? ' guard' : ' guards') : 'Unguarded';
       const arrival = b.incoming ? ' · ' + b.incoming + ' incoming' : '';
       const warning = b.due != null ? ' · Challenged until day ' + b.due : '';
-      return { name: this.name(id), label: guards + arrival + warning };
+      return { name: this.name(id), label: guards + arrival + warning + (c?.rebels ? ' · ' + mood : '') };
     }
     if (e?.eligible) {
       const days = e.required - e.days;
@@ -1443,18 +1419,22 @@ export class AtlasMap {
     g.lineCap = 'round';
     g.font = '800 11px Manrope';
     for (const item of this.badges) {
+      if (!this.alerts.allows(item)) continue;
       const { id } = item;
       const [x, y, z = 1] = project(this.cap(id));
       if (z <= 0.06 || off(x, y, w, h, 0)) continue;
       const challenge = item.due != null;
-      const danger = challenge || item.rebels || item.unrest;
-      const color = item.golden
-        ? '#ffda68'
-        : item.rebels
-          ? '#ff7287'
-          : danger
-            ? '#ff947c'
-            : coverage.enclosed;
+      const danger = challenge || item.rebels || item.urgent;
+      const recovering = item.unrest && !item.urgent;
+      const color = recovering
+        ? '#98f3cc'
+        : item.golden
+          ? '#ffda68'
+          : item.rebels
+            ? '#ff7287'
+            : danger
+              ? '#ff947c'
+              : coverage.enclosed;
       const left = challenge ? item.due - this.data.s.day : item.required - item.days;
       const half = challenge
         ? 24
@@ -1462,7 +1442,7 @@ export class AtlasMap {
           ? Math.max(19, 15 + g.measureText(String(item.rebels)).width / 2)
           : danger
             ? 19
-            : item.golden
+            : item.golden || recovering
               ? 11
               : 15;
       // Prioritize troop hit boxes and flag labels over extra annotations.
@@ -1485,6 +1465,7 @@ export class AtlasMap {
           fits(x + dx, y + dy, half + 2, 16),
       );
       if (!position) continue;
+      this.alerts.placed(item);
       const bx = x + position[0],
         by = y + position[1];
       g.beginPath();
@@ -1499,16 +1480,22 @@ export class AtlasMap {
       g.beginPath();
       if (danger) g.roundRect(bx - half, by - 12, half * 2, 24, 7);
       else g.arc(bx, by, half - 1, 0, 2 * Math.PI);
-      g.fillStyle = danger ? '#4d2227' : item.golden ? '#855018' : '#122737';
+      g.fillStyle = danger ? '#4d2227' : item.golden ? '#855018' : recovering ? '#0c514e' : '#122737';
       g.fill();
       g.strokeStyle = '#0b2232';
       g.lineWidth = 4;
       g.stroke();
-      g.strokeStyle = danger || item.golden ? color : '#90835f';
+      g.strokeStyle = danger || item.golden || recovering ? color : '#90835f';
       g.lineWidth = 1.6;
       g.stroke();
       g.fillStyle = color;
-      if (item.golden) {
+      if (recovering) {
+        g.beginPath();
+        g.moveTo(bx, by + 6);
+        g.bezierCurveTo(bx - 13, by - 3, bx - 4, by - 9, bx, by - 4);
+        g.bezierCurveTo(bx + 4, by - 9, bx + 13, by - 3, bx, by + 6);
+        g.fill();
+      } else if (item.golden) {
         g.save();
         g.shadowBlur = 9;
         g.shadowColor = color;
@@ -1546,7 +1533,8 @@ export class AtlasMap {
         g.stroke();
       }
       g.fillStyle = danger ? '#fff6e6' : color;
-      if (!item.golden) g.fillText(item.rebels || item.unrest || left + 'd', bx + (danger ? 8 : 0), by);
+      if (!item.golden && !recovering)
+        g.fillText(item.rebels || item.unrest || left + 'd', bx + (danger ? 8 : 0), by);
       busy.push([bx, by, half + 3, 17]);
       this.markers.push([id, bx - half, by - 15, bx + half, by + 15]);
     }
@@ -1612,6 +1600,7 @@ export class AtlasMap {
     this.bars = [];
     this.facilityPins = [];
     this.airships = [];
+    this.alerts = alertBudget(this.data, this.v, this.isGlobe ? this.orbit.zoom : null);
     if (this.interacting && performance.now() >= this.settleAfter) {
       this.interacting = false;
       if (!this.isGlobe && (this.previewPaint || Math.abs(Math.log(k / this.painted)) > 0.12))

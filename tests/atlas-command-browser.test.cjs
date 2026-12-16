@@ -525,3 +525,179 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  'Edit opens the country builder, forks a live save and switches between named maps',
+  options,
+  async (t) => {
+    const { page, click, search, state, fits, errors } = await game(t);
+    const ws = (k) => click(k, 'ws');
+    const switchTo = async (k) => {
+      await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), ws(k)]);
+      await page.waitForSelector('#loader[hidden]', { state: 'attached' });
+    };
+    const activeKey = () => page.evaluate(() => AtlasBorders.worldKey);
+    const select = async (region) => {
+      await page.fill('.ws-picker input', region);
+      await ws('select');
+    };
+    await search('United States');
+    await click('lead');
+    await click('pause');
+    await click('edit');
+    await fits('#sheet', '.edit-map-actions');
+    await click('borders');
+    await fits('#atlas-workshop', '.ws-tools');
+    await select('Tennessee');
+    await page.fill('.ws-name', 'Auroria');
+    await page.fill('.ws-capital', 'Comet City');
+    await ws('pattern');
+    await ws('stage');
+    await ws('change');
+    await select('Kentucky');
+    await ws('stage');
+    await ws('apply');
+    await switchTo('copy');
+    const firstKey = await activeKey();
+    const first = await state(firstKey);
+    assert.equal(first.s.countries.length, 196);
+    assert.equal(first.s.owners[195], -1);
+    assert.equal(first.selected, 195);
+    assert.equal(await page.textContent('#panel h1'), 'Auroria');
+    assert.equal(await page.evaluate(() => AtlasBorders.design[0].pattern), 1);
+    assert.equal(await page.evaluate(() => AtlasBorders.design[0].regions.length), 2);
+    assert.equal(await page.evaluate(() => DungeonCapitals.get(195).name), 'Comet City');
+    await page.keyboard.press('c');
+    await ws('stop');
+    await ws('transfer');
+    await page.selectOption('.ws-into select', 'MEX');
+    await select('Texas');
+    await fits('#atlas-workshop', '.ws-tools');
+    await ws('stage');
+    await ws('apply');
+    await switchTo('copy');
+    assert.equal(await page.evaluate(() => AtlasRegions.cities.find((p) => p.name === 'Dallas').code), 'MEX');
+    await page.keyboard.press('c');
+    await ws('original');
+    await switchTo('confirm');
+    assert.equal(await activeKey(), world);
+    assert.equal((await state()).s.countries.length, 195);
+    await page.keyboard.press('c');
+    await page.selectOption('.ws-saved', firstKey);
+    await switchTo('confirm');
+    assert.equal(await activeKey(), firstKey);
+    assert.deepEqual((await state(firstKey)).s, first.s);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'draw and drag a new border, lead the country and restore its flag and crowns from backup',
+  options,
+  async (t) => {
+    const { page, click, search, state, errors } = await game(t);
+    const ws = (k) => click(k, 'ws');
+    await search('United States');
+    await click('borders');
+    await ws('draw');
+    const box = await page.locator('#atlas-workshop canvas').boundingBox();
+    const xy = (x, y) => [box.x + x * box.width, box.y + y * box.height];
+    for (const p of [
+      [0.38, 0.26],
+      [0.52, 0.4],
+      [0.58, 0.49],
+      [0.48, 0.68],
+      [0.37, 0.62],
+    ])
+      await page.mouse.click(...xy(...p));
+    await page.mouse.move(...xy(0.52, 0.4));
+    await page.mouse.down();
+    await page.mouse.move(...xy(0.55, 0.34), { steps: 6 });
+    await page.mouse.up();
+    await page.fill('.ws-name', 'Starlight');
+    await page.fill('.ws-capital', 'Twinkle');
+    await ws('pattern');
+    await ws('stage');
+    await ws('remove');
+    await ws('revert');
+    await ws('apply');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), ws('confirm')]);
+    await page.waitForSelector('#loader[hidden]', { state: 'attached' });
+    assert.equal(await page.textContent('#panel h1'), 'Starlight');
+    await click('lead');
+    await click('pause');
+    const key = await page.evaluate(() => AtlasBorders.worldKey);
+    assert.equal((await state(key)).s.home, 195);
+    const tour = 'atlas-command.pachinko.v1';
+    await page.evaluate(
+      (tour) => localStorage.setItem(tour, JSON.stringify({ visited: [1], crowns: [1] })),
+      tour,
+    );
+    await click('settings');
+    const [download] = await Promise.all([page.waitForEvent('download'), click('backup')]);
+    const file = await download.path();
+    const src = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(src.map[0].points.length, 5);
+    assert.equal(src.map[0].pattern, 1);
+    assert.deepEqual(src.crowns, [1]);
+    await page.evaluate(
+      (tour) => localStorage.setItem(tour, JSON.stringify({ visited: [3], crowns: [3] })),
+      tour,
+    );
+    await page.setInputFiles('#import', file);
+    await click('confirmImport');
+    assert.deepEqual(await state(tour), { visited: [3], crowns: [3, 1] });
+    assert.equal((await state(key)).s.home, 195);
+    assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  'Royal Pachinko rotates all eight boards offline, locks the choice on launch and remembers after reload',
+  options,
+  async (t) => {
+    const { page, click, search, setup, errors, fits, state } = await game(t);
+    await search('Mexico');
+    await click('lead');
+    await click('pause');
+    await setup((w) => {
+      w.s.countries[w.s.home].venue = 2;
+      return w;
+    });
+    const home = (await state()).s.home;
+    const start = async () => {
+      await click('festival:' + home);
+      await click('playFestival:' + home + ',local,pachinko');
+      await page.waitForSelector('.pk-tour select');
+    };
+    const select = page.locator('.pk-tour select');
+    const visited = new Set();
+    for (let i = 0; i < 8; i++) {
+      await start();
+      await fits('#sheet', '.pk-tour');
+      visited.add(await select.inputValue());
+      if (i === 0) {
+        await page.click('.pk-launch');
+        assert.ok(await select.isDisabled());
+        await page.reload();
+        await page.waitForSelector('#loader[hidden]', { state: 'attached' });
+      } else await click('close');
+    }
+    assert.equal(visited.size, 8);
+    const last = Array.from(visited).at(-1);
+    await start();
+    assert.notEqual(await select.inputValue(), last);
+    for (const [i, title] of [
+      [1, 'Coral Cove'],
+      [3, 'Ring Station'],
+      [5, 'Royal Keep'],
+    ]) {
+      await select.selectOption({ label: title });
+      assert.equal(await select.inputValue(), String(i));
+      if (process.env.ATLAS_PREVIEW)
+        await page.screenshot({ path: path.join(process.env.ATLAS_PREVIEW, 'board-' + i + '.png') });
+    }
+    await click('close');
+    assert.deepEqual(errors, []);
+  },
+);

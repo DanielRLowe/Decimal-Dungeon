@@ -3,7 +3,7 @@
 }
 #sheet .pk-machine {
   display: grid;
-  grid-template-columns: minmax(0, 450px) minmax(170px, 1fr);
+  grid-template-columns: minmax(0, 450px) minmax(195px, 1fr);
   justify-content: center;
   align-items: center;
   gap: 18px;
@@ -29,8 +29,31 @@
 }
 #sheet .pk-side {
   display: grid;
-  gap: 13px;
+  gap: 10px;
   min-width: 0;
+}
+#sheet .pk-tour {
+  display: grid;
+  gap: 5px;
+}
+#game #sheet .pk-tour select {
+  width: 100%;
+  min-width: 0;
+  height: 35px;
+  padding: 5px 8px;
+  font-weight: 750;
+  color: #ffdc96;
+  border-color: #b2975e;
+  cursor: pointer;
+}
+#game #sheet .pk-tour select:disabled {
+  cursor: default;
+  border-color: #4a5362;
+  opacity: 1;
+  appearance: none;
+}
+#sheet .pk-tour .pk-label b {
+  color: #ffda89;
 }
 #sheet .pk-score,
 #sheet .pk-stock {
@@ -39,7 +62,7 @@
   border-radius: 10px;
   background: #1a3449;
   border: 1px solid #80b7cb43;
-  padding: 12px;
+  padding: 10px;
 }
 #sheet .pk-score {
   background: linear-gradient(125deg, #3d3457, #302a42);
@@ -98,8 +121,8 @@
 }
 #sheet .pk-help {
   display: grid;
-  gap: 13px;
-  line-height: 1.5;
+  gap: 8px;
+  line-height: 1.35;
   font-size: 13px;
   color: #deedf4;
 }
@@ -145,6 +168,23 @@
 #sheet .pk-actions small {
   font-size: 11.5px;
 }
+@media (max-height: 615px) {
+  #sheet .pk-side,
+  #sheet .pk-help {
+    gap: 6px;
+  }
+  #sheet .pk-stock,
+  #sheet .pk-score {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  #sheet .pk-actions {
+    gap: 4px;
+  }
+  #sheet .pk-prize b {
+    font-size: 17px;
+  }
+}
 @container (max-width: 570px) {
   #sheet .pk-machine {
     grid-template-columns: minmax(0, 1fr);
@@ -156,8 +196,14 @@
   #sheet .pachinko canvas {
     max-width: min(450px, 55dvh);
   }
-  #sheet .pk-score {
+  #sheet .pk-tour {
     grid-row: 1;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  #sheet .pk-score {
+    grid-row: 2;
     grid-template-columns: 1fr auto;
     align-items: center;
     padding: 7px 10px;
