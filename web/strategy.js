@@ -600,13 +600,21 @@
       citizens.production(s, 'points', commit) +
       treaties +
       (s.policy === 'industry' ? 2 : 0) +
-      pactBonus(s)
+      pactBonus(s) +
+      (s.medals.includes(AMBITIONS.university.name) ? 2 : 0)
     );
   }
   function influenceIncome(s, commit = false) {
     const count = total(s);
     const growth = (s.policy ?? 'growth') === 'growth' ? 1 + Math.floor(count / 10) : 0;
-    return 2 + Math.floor(count / 5) + citizens.production(s, 'influence', commit) + growth + pactBonus(s);
+    return (
+      2 +
+      Math.floor(count / 5) +
+      citizens.production(s, 'influence', commit) +
+      growth +
+      pactBonus(s) +
+      (s.medals.includes(AMBITIONS.rail.name) ? 1 : 0)
+    );
   }
   function influenceCap(s) {
     return 120 + 2 * (total(s) - 1) + 5 * countBuilt(s, 'university');
@@ -616,6 +624,101 @@
     s.influence = Math.min(before + n, influenceCap(s));
     return s.influence - before;
   }
+  // The target can change as borders shift. Derive it from the live board,
+  // including on custom maps. Only the choice and completed medals are saved.
+  const AMBITIONS = {
+    rail: {
+      name: 'Atlas Express',
+      target: 3,
+      goal: 'Build a railway in each of 3 countries joined by land.',
+      prize: 'Passenger train',
+      bonus: '+1 influence a day',
+    },
+    university: {
+      name: 'University towns',
+      target: 2,
+      goal: 'Finish a university in any 2 of your countries.',
+      prize: 'Star observatory',
+      bonus: '+2 points a day',
+    },
+  };
+  function greatProject(s, key) {
+    const project = AMBITIONS[key];
+    const sites = new Map();
+    for (const { id } of nations) {
+      const c = s.countries[id];
+      if (s.owners[id] !== 0 || c.rebels) continue;
+      const built = c.built.includes(key);
+      const info = constructionInfo(s, id);
+      const job = info.projects.find((p) => p.key === key);
+      if (!built && !job && info.used >= info.slots) continue;
+      const check = !job && !built && canBuild(s, id, key);
+      const rank = (built ? 10000 : job ? 1000 : check.ok ? 100 - check.days : 10) + Number(id === s.home);
+      sites.set(id, { id, built, days: job?.days ?? 0, rank });
+    }
+    const best = (a, b) => b.rank - a.rank || a.id - b.id;
+    let plan;
+    let current = 0;
+    if (key === 'rail') {
+      // A three-station line has a center with two different land neighbors.
+      // Rank complete, buildable lines first, then the best partial route.
+      let score = -1;
+      plan = [];
+      for (const site of sites.values()) {
+        const ends = nations[site.id].neighbors
+          .filter((id) => sites.has(id) && !waterLink(site.id, id))
+          .map((id) => sites.get(id))
+          .sort(best)
+          .slice(0, 2);
+        const line = [ends[0], site, ends[1]].filter(Boolean);
+        if (site.built) current = Math.max(current, 1 + ends.filter((e) => e.built).length);
+        const weight = line.reduce((sum, e) => sum + e.rank, 0) + (line.length === 3 ? 100000 : 0);
+        if (score < weight) {
+          plan = line;
+          score = weight;
+        }
+      }
+    } else {
+      plan = [...sites.values()].sort(best).slice(0, 2);
+      current = plan.filter((e) => e.built).length;
+    }
+    const done = s.medals.includes(project.name);
+    return {
+      ...project,
+      key,
+      plan,
+      done,
+      connected: current === project.target,
+      current: done ? project.target : current,
+      active: s.ambition === key,
+      unlocked: Boolean(empire(s).reserves),
+    };
+  }
+  function greatProjects(s) {
+    return Object.keys(AMBITIONS).map((key) => greatProject(s, key));
+  }
+  function awardProject(s) {
+    if (!s.ambition) return false;
+    const project = greatProject(s, s.ambition);
+    if (!project.connected || project.done) return false;
+    medal(s, project.name);
+    delete s.ambition;
+    story(
+      s,
+      project.name + ' complete! ' + project.prize + ' unlocked. ' + project.bonus + '.',
+      project.plan[1].id,
+    );
+    return true;
+  }
+  function chooseProject(s, key) {
+    if (!Object.hasOwn(AMBITIONS, key)) return fail('Choose a Great Project.');
+    const project = greatProject(s, key);
+    if (!project.unlocked) return fail('Grow to 5 countries to choose a Great Project.');
+    if (project.done) return fail('This medal is already yours.');
+    s.ambition = key;
+    return { ...ok(), earned: awardProject(s) };
+  }
+
   // Medals persist if a border shifts or an agreement ends. No action can
   // repeatedly claim a reward by crossing the same threshold twice.
   function goals(s) {
@@ -857,7 +960,7 @@
     u.country = from;
     u.move = { from, to, start, end: start + days };
   }
-  function arrive(s, reports) {
+  function arrive(s, reports, observe) {
     // Resolve home captures first. The order of clicks must not decide
     // whether a second group fights a faction that surrenders today.
     const due = s.attacks.filter((a) => a.due <= s.day);
@@ -868,9 +971,26 @@
       s.attacks.splice(index, 1);
       const bonus = countBuilt(s, 'university') * 5 * (1 + surrender(s, a.to));
       const rival = s.owners[a.to];
+      const traveling = new Set(a.ids);
+      const participants = playerUnits(s).filter((u) => traveling.has(u.id));
+      // A spectator can record the actual lineups without changing the
+      // battle report format, rolling again or retaining mutable units.
+      const opposition = observe && rival > 0 ? forces(s, rival, a.to, false) : [];
+      const start = reports.length;
+      const record = (won) =>
+        observe?.({
+          kind: 'attack',
+          country: a.to,
+          owner: rival,
+          day: s.day,
+          participants,
+          opposition,
+          water: participants.some((u) => waterLink(u.country, a.to)),
+          won,
+          report: reports[start],
+          legacyLoss: a.losses || 0,
+        });
       if (rival > 0) {
-        const traveling = new Set(a.ids);
-        const participants = playerUnits(s).filter((u) => traveling.has(u.id));
         // An earlier version promised a fixed outcome for orders already
         // on the road. Honor those orders and roll only for new battles.
         if (a.battle) {
@@ -880,11 +1000,13 @@
               u.move = null;
               u.route = [];
             }
+            record(false);
             story(s, 'Turned back at ' + name(s, a.to) + '. The rival kept the country.', a.to);
             continue;
           }
         } else if (a.losses) removeLosses(s, a.to, participants, 1, a.quoteCounter);
       }
+      record(true);
       changeOwner(s, a.to, 0);
       finishExpansion(s, [a.to], a, bonus);
     }
@@ -1204,7 +1326,10 @@
     for (const { options } of paths.values()) for (const to of options.keys()) targets.add(to);
     return [...targets];
   }
-  function previewOrder(s, ids, to) {
+  // The troop dialog pauses the world. It can reuse the route table it
+  // built for the destination, even while the slider is moving. order()
+  // always computes fresh routes from the current state before dispatch.
+  function previewOrder(s, ids, to, prepared = null) {
     const attack = isId(to) && s.owners[to] !== 0;
     const additional = surrender(s, to);
     const bad = (reason) => ({
@@ -1225,15 +1350,17 @@
     if (!isId(to)) return bad('Choose a country on the map.');
     if (relation(s, to)) return bad('End the agreement with ' + name(s, to) + ' first.');
     if (s.attacks?.some((a) => a.to === to)) return bad('Troops are already heading there.');
-    const choices = orderPaths(s, ids, to);
+    const choices = prepared ? (members(ids, prepared) ? prepared : null) : orderPaths(s, ids, to);
     if (!choices) return bad('Choose one or more ready troops.');
     const units = [],
       skipped = [],
       paths = [],
       routes = [];
     let days = 0;
-    const legs = new Set();
-    for (const [id, { unit, options }] of choices) {
+    const legs = new Set(),
+      drawn = new Set();
+    for (const id of ids) {
+      const { unit, options } = choices.get(id);
       const route = options.get(to);
       if (!route) {
         skipped.push(id);
@@ -1242,6 +1369,9 @@
       days = Math.max(days, route.days);
       routes.push({ id, path: route.path });
       units.push(id);
+      // One path object is shared by all troops of one type at an origin.
+      if (drawn.has(route.path)) continue;
+      drawn.add(route.path);
       let from = unit.country;
       for (const step of route.path) {
         const key = from + ':' + step;
@@ -1636,7 +1766,7 @@
   function canReach(s, owner, id) {
     return nations[id].neighbors.some((i) => s.owners[i] === owner);
   }
-  function settle(s, reports) {
+  function settle(s, reports, observe) {
     const outstanding = [];
     for (const w of s.warnings) {
       const { owner, target, due } = w;
@@ -1646,6 +1776,8 @@
         continue;
       }
       const guards = guardsAt(s, target);
+      const opposition = observe ? forces(s, owner, target, true) : [];
+      const start = reports.length;
       if (guards.length) {
         const counter = COUNTERS[focusOf(s, owner).focus];
         const reward = guards.some((u) => u.type === counter) ? addInfluence(s, 10) : 0;
@@ -1664,6 +1796,16 @@
         changeOwner(s, target, owner);
         story(s, s.factions[owner].name + ' took over ' + name(s, target) + '. You can reclaim it.', target);
       }
+      observe?.({
+        kind: 'defense',
+        country: target,
+        owner,
+        day: s.day,
+        participants: guards,
+        opposition,
+        won: guards.length > 0,
+        report: reports[start],
+      });
     }
     s.warnings = outstanding;
   }
@@ -1838,7 +1980,7 @@
     }
     story(s, f.name + ' expanded into ' + name(s, id) + '.', id);
   }
-  function tick(s, days = 1) {
+  function tick(s, days = 1, observe) {
     if (!natural(days) || days > 10000) return fail('Choose a valid number of days.');
     upgrade(s);
     const battles = [],
@@ -1850,13 +1992,14 @@
       addInfluence(s, influenceIncome(s, true));
       construction(s);
       for (const id of citizens.advance(s)) defections.push(id);
-      arrive(s, battles);
-      citizens.arrive(s, battles);
-      settle(s, battles);
+      arrive(s, battles, observe);
+      citizens.arrive(s, battles, observe);
+      settle(s, battles, observe);
       for (const faction of s.factions.slice(1)) rivalTurn(s, faction);
       growEnclosures(s, held);
       guard.advance(s);
       citizens.streak(s);
+      awardProject(s);
     }
     return { ...ok(), battles, defections };
   }
@@ -2140,6 +2283,11 @@
       ) &&
       array(s.medals) &&
       s.medals.every(textOK) &&
+      (s.ambition === undefined ||
+        (typeof s.ambition === 'string' &&
+          Object.hasOwn(AMBITIONS, s.ambition) &&
+          !s.medals.includes(AMBITIONS[s.ambition].name) &&
+          Boolean(empire(s).reserves))) &&
       array(s.rounds) &&
       s.rounds.every((id) => typeof id === 'string') &&
       unique(s.rounds) &&
@@ -2182,6 +2330,8 @@
     enclosure,
     surrender,
     goals,
+    greatProjects,
+    chooseProject,
     setPolicy,
     influenceIncome,
     influenceCap,
@@ -2210,6 +2360,8 @@
     travelDays,
     battleEstimate,
     defenseEstimate,
+    forces,
+    waterLink,
     guardRisk,
     orderTargets,
     previewOrder,

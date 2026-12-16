@@ -1656,56 +1656,7 @@ kbd {
   }
 }
 
-#sheet:has(.construction) {
-  width: min(740px,94vw);
-}
-#sheet .content:has(.construction) {
-  padding: 12px 18px 16px;
-}
-#sheet .construction .row {
-  gap: 10px;
-  flex-wrap: wrap;
-}
-#sheet .construction > small {
-  display:block;
-  margin: 6px 0 12px;
-}
-#sheet .build-options {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:9px;
-}
-#sheet .construction button {
-  font-size:13px;
-  min-height:30px;
-  padding-block:6px;
-}
-#sheet .build-card {
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  font-size:14px;
-  background:#192f40;
-  border:1px solid var(--line);
-  border-radius:9px;
-  padding:11px;
-}
-#sheet .build-card.chosen {
-  border-color:var(--brass);
-  background:#303937;
-}
-#sheet .build-card small {
-  display:block;
-  font-size:12px;
-  line-height:1.35;
-}
-#sheet .build-card button, #sheet .build-card > small:last-child {
-  margin-top:auto;
-}
-#sheet .build-card img {
-  width:38px;
-  height:38px;
-}
-@media (max-width:610px) {
-  #sheet .build-options {grid-template-columns:1fr}
-}
+#mini { touch-action: none; }
+#game:not(.started) #controls [data-act='empire'] { display: none; }
+#controls [data-act='empire'] { color: var(--brass); }
+#game #map { overscroll-behavior: none; }

@@ -1,0 +1,939 @@
+/* Brushed metal, dark enamel and engraved brass. All textures are local.
+   Density changes with the available height, independent of pixel ratio. */
+#game {
+  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' width='140' height='140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' stitchTiles='stitch' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath opacity='.17' filter='url(%23t)' d='M0 0H140V140H0Z'/%3E%3C/svg%3E");
+  --forged: var(--grain), linear-gradient(115deg, #253544, #16212c 46%, #101a25 88%);
+  --wash: var(--grain), linear-gradient(180deg, #384655, #232f3b 52%, #212c37 53%, #172330);
+  --rim: inset 0 1px 0 #e3e8ea2b, inset 0 -2px 0 #080e158c, 0 0 0 1px #060b13ad, 0 5px 13px #02091259;
+  --gold-rim: #c6a466;
+  --ink: #fff9ef;
+  --line: #9caec33b;
+  --muted: #c6d1de;
+  --brass: #f4cc86;
+  --panel: 302px;
+}
+#game #loader {
+  z-index: 9;
+  background-color: #0c1e31;
+  background-image: linear-gradient(transparent 45%, #071825ed), url('atlas-ui/aurora.webp');
+  background-position:
+    center,
+    center 42%;
+  background-size: cover;
+  text-align: center;
+  align-content: end;
+  padding-bottom: 10dvh;
+}
+#loader b {
+  color: #fff2d3;
+  letter-spacing: 0.036em;
+  font:
+    700 clamp(35px, 5.8vw, 82px) / 1.1 Cinzel,
+    serif;
+  text-shadow:
+    0 3px 1px #493621,
+    0 5px 14px #030817bb;
+}
+#loader b span {
+  color: #ffce77;
+}
+#loader small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  font:
+    700 12px Manrope,
+    sans-serif;
+  color: #f0e5d9;
+  margin-top: 18px;
+}
+#game #bar {
+  position: relative;
+  padding-inline: 17px;
+  height: 62px;
+  gap: 12px;
+  background:
+    linear-gradient(180deg, #c0c7ca35 0, transparent 5px, #06121d40 90%, #030c1685 100%), var(--forged);
+  border-block: 1px solid #5e6872;
+  box-shadow:
+    0 1px 0 #0c1119,
+    0 2px 0 #c39955,
+    0 3px 2px #080c13,
+    0 5px 13px #1019235c;
+}
+#game #bar .brand {
+  color: #fff6d9;
+  font-size: clamp(18px, 1.46vw, 23px);
+  text-shadow:
+    0 2px #08090b,
+    0 0 12px #c4a97224;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+#game #bar .brand b {
+  color: #f4ca7f;
+}
+#game #bar .seal svg {
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 2px #0009);
+}
+#game #bar #nav-hint {
+  position: static;
+  transform: none;
+  color: #d9e4ea;
+  background: none;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: auto;
+}
+#game #bar #nav-hint svg {
+  width: 15px;
+  height: 15px;
+}
+#game #status .era {
+  color: #ddc49a;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#game .nav-medal {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  background: url('atlas-ui/medals.webp') no-repeat;
+  background-size: 400% 300%;
+  filter: drop-shadow(0 2px 1px #03060bb0);
+  transition: transform 0.17s;
+}
+#game button:hover > .nav-medal {
+  transform: translateY(-1px) scale(1.08);
+}
+#game #bar #actions {
+  gap: 3px;
+  height: 100%;
+}
+#game #bar #actions .nav-topic {
+  position: relative;
+  font-size: 13px;
+  font-weight: 800;
+  gap: 6px;
+  padding: 5px 10px;
+  background: linear-gradient(#101a2400, #0b172658);
+  border-color: #87939845;
+  box-shadow:
+    inset 0 1px #f5efcd10,
+    0 1px #060a1099;
+  border-radius: 5px;
+  color: #f5f1e6;
+  text-shadow: 0 1px 2px #05070a;
+}
+#game #bar #actions button.nav-topic span {
+  display: block;
+  white-space: nowrap;
+  line-height: 1.13;
+}
+#game #bar #actions .nav-topic:is(:hover, :focus-visible) {
+  background: linear-gradient(#546377, #283544 73%, #25303c);
+  color: #ffe5ac;
+  border-color: var(--gold-rim);
+}
+#game #bar #actions button.nav-topic[data-act='practice'] {
+  color: #ffdb94;
+}
+#game #bar #actions .barline {
+  margin: 0 4px;
+}
+#game #bar #actions .square {
+  width: 34px;
+  min-width: 28px;
+  padding: 0;
+  flex-shrink: 0;
+  color: #e4d5b9;
+}
+#game.started #bar .brand {
+  font-size: clamp(15px, 1.24vw, 20px);
+}
+#game.started #bar #actions .nav-topic {
+  border-radius: 2px 2px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2px clamp(6px, 0.71vw, 13px);
+  height: calc(100% - 5px);
+  min-width: 59px;
+  font-size: 12px;
+  gap: 1px;
+  margin: 0;
+}
+#game #actions .flight-count {
+  background: #143d38;
+  position: absolute;
+  border: 1px solid #79bea9;
+  border-radius: 15px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #fffbd5;
+  min-width: 16px;
+  top: 3px;
+  right: 4px;
+  box-shadow: 0 1px 4px #051a23;
+}
+#game #actions .flight-count.urgent {
+  background: #982d30;
+  border-color: #ffd3bc;
+}
+#game.started #bar #status {
+  padding: 0;
+  background: #0c151ed1;
+  border-block: 1px solid #525e66;
+  border-radius: 4px;
+  gap: 0;
+  box-shadow:
+    0 1px 1px #899cad40,
+    inset 0 2px 3px #02091399;
+}
+#game.started #status .nav-medal {
+  width: 22px;
+  height: 22px;
+}
+#game.started #bar #status button {
+  border-radius: 0;
+  border-right: 1px solid #afc6cc33;
+  gap: 6px;
+  font-size: 14px;
+  padding: 7px 9px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+  line-height: 1;
+}
+#game.started #bar #status button:last-child {
+  border-right: 0;
+}
+#game.started #bar #status > .barline {
+  display: none;
+}
+#game.started #status [data-act='home'] .flag {
+  height: 24px;
+  width: 34px;
+}
+#game.started #bar #status .gain {
+  display: inline;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+}
+#game.started #bar #status .nation {
+  display: inline-block;
+}
+#game.started #bar #status button {
+  white-space: nowrap;
+}
+#game #news button {
+  background: none;
+  padding: 6px 10px;
+  min-height: 40px;
+  text-align: left;
+}
+#game #news span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.26;
+}
+#game #news svg {
+  flex-shrink: 0;
+  color: var(--brass);
+}
+#game .glass,
+#game #sheet,
+#game #cinema {
+  background: var(--forged);
+  border-radius: 7px;
+  border: 1px solid #75808a;
+  box-shadow: var(--rim);
+}
+#game #sheet,
+#game #cinema {
+  border-color: #ac9369;
+  box-shadow:
+    var(--rim),
+    0 20px 80px #020617a6;
+}
+#game #sheet .heading,
+#game .film-top {
+  background: linear-gradient(90deg, #0d141ee0, transparent), var(--wash);
+  border-bottom: 1px solid #a78b5d;
+  min-height: 45px;
+}
+#game #sheet .heading h2 {
+  color: #f6daa1;
+  letter-spacing: 0.032em;
+  text-shadow: 0 2px 1px #050911;
+}
+#game #sheet .heading button {
+  color: #edcb96;
+}
+#game #sheet::backdrop {
+  background: #020915ae;
+}
+#game #left {
+  top: 15px;
+  left: 15px;
+  gap: 10px;
+  max-height: calc(100% - 41px);
+}
+#game #find {
+  border-radius: 5px;
+  background: linear-gradient(180deg, #09131cc4, #15212db0), var(--forged);
+  border-color: #788793;
+}
+#game #lookup {
+  height: 39px;
+}
+#game #panel .cardhead {
+  position: relative;
+  padding: 4px 10px 4px 17px;
+  background: var(--wash);
+  border-bottom: 1px solid #b5955c;
+  box-shadow: 0 1px 5px #070b12aa;
+  min-height: 37px;
+  z-index: 1;
+}
+#game .cardhead .eyebrow {
+  font-weight: 850;
+  font-size: 11.5px;
+  color: #ffdb97;
+  letter-spacing: 0.134em;
+  text-shadow: 0 1px 2px #090e14;
+}
+#game .cardhead > button {
+  width: 29px;
+  min-height: 28px;
+  height: 28px;
+  color: #d6c29f;
+}
+#game #panel:has(.welcome) {
+  overflow: auto;
+}
+#game #panel .pad {
+  padding: 15px;
+}
+#game #panel .identity {
+  gap: 12px;
+}
+#game .identity h1 {
+  color: #fff9ec;
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+#game .identity small {
+  font-size: 12px;
+  line-height: 1.3;
+}
+#game .identity .flag {
+  border-radius: 2px;
+  width: 57px;
+  height: 41px;
+  box-shadow:
+    0 0 0 1px #d5c89f8c,
+    0 0 0 3px #050d171f,
+    0 4px 8px #0004;
+}
+#game .welcome-art {
+  height: clamp(64px, calc(100dvh - 610px), 120px);
+  background:
+    linear-gradient(0deg, #06152577, transparent 27%),
+    url('atlas-ui/aurora.webp') 50% 35% / cover;
+  border-bottom: 1px solid #9b885f;
+  box-shadow: 0 2px 5px #060e1abe;
+}
+#game .welcome .facts {
+  font-size: 13px;
+  gap: 6px;
+  line-height: 1.25;
+  padding-block: 10px;
+  margin-block: 5px 9px;
+}
+#game .welcome .intro {
+  font-size: 13.5px;
+}
+#game #panel .welcome-links button {
+  min-height: 27px;
+}
+#game #panel .explore-city {
+  min-height: 35px;
+  margin-bottom: 3px;
+}
+#game #panel .home-actions button {
+  border-color: #62717e;
+  background: radial-gradient(ellipse at 50% 12%, #57809752, transparent), var(--forged);
+  box-shadow:
+    inset 0 1px 0 #cad8e226,
+    0 2px 2px #060c13b3;
+  border-radius: 5px;
+}
+#game #panel .home-actions button:first-child {
+  border-color: #ba995b;
+}
+#game #panel .home-actions button:hover {
+  background: var(--wash);
+  border-color: var(--brass);
+}
+#game .primary {
+  background: linear-gradient(#f8db96, #f1c778 44%, #e8b662 56%, #ddab56);
+  color: #2c2115;
+  text-shadow: 0 1px 0 #ffffed40;
+  border-radius: 5px;
+  border: 1px solid #f7d591;
+  box-shadow:
+    0 0 0 1px #090e1c99,
+    0 2px 5px #050a12a8,
+    inset 0 2px 0 #fff4c671,
+    inset 0 -2px 0 #89501e61;
+}
+#game .primary:hover:not(:disabled) {
+  background: linear-gradient(#ffedbd, #ffd689);
+  color: #261c0f;
+}
+#game #layers,
+#game #clock {
+  border-color: #918367;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: var(--rim);
+  background: var(--forged);
+}
+#game #clock {
+  top: 15px;
+  padding-inline: 9px;
+  font-variant-numeric: tabular-nums;
+}
+#game.started #clock {
+  color: #ffebc5;
+}
+#game #clock .time {
+  color: #d8efea;
+}
+#game #clock .time.ending {
+  color: #ffb987;
+}
+#game #clock button,
+#game #layers button {
+  border-radius: 4px;
+  color: #e7e8ec;
+}
+#game #layers button.active,
+#game #clock button.active,
+#game #clock button[data-act='pause'] {
+  background: linear-gradient(#514b3f, #292822);
+  border-color: #a88b56;
+  color: #ffda94;
+  box-shadow:
+    0 0 0 1px #090f1a,
+    inset 0 1px #edcb891c;
+}
+#game #controls .glass {
+  padding: 3px;
+  gap: 1px;
+}
+#game #controls {
+  right: 13px;
+  top: 15px;
+  gap: 10px;
+}
+#game #controls button.square {
+  width: 37px;
+  min-height: 34px;
+  height: 34px;
+}
+#game #controls .square:not(:last-child) {
+  border-bottom: 1px solid #b4b9bb1c;
+}
+#game #controls #north {
+  width: 54px;
+  min-height: 54px;
+  height: 54px;
+  background: radial-gradient(#2d4053, #0c121c);
+  border: 1px solid #bd9960;
+  box-shadow: var(--rim);
+}
+#game #controls #north svg {
+  width: 51px;
+  height: 51px;
+}
+#game #overview {
+  width: 172px;
+  bottom: 15px;
+  right: 15px;
+}
+#game #overview canvas {
+  cursor: crosshair;
+  touch-action: none;
+  max-width: 100%;
+}
+#game #overview small {
+  font-size: 10px;
+}
+#game #mission {
+  top: 15px;
+  right: 83px;
+  width: 181px;
+}
+#game #news {
+  background: var(--forged);
+  border-color: #938263;
+  left: 15px;
+  bottom: 15px;
+}
+#game #layers {
+  bottom: 15px;
+}
+#game #toast {
+  background: linear-gradient(#1e2b38, #121d28);
+  border: 1px solid #857b65;
+  box-shadow: 0 4px 10px #0006;
+  max-width: min(450px, calc(100vw - 610px));
+  font-size: 14px;
+}
+#game #toast[hidden] {
+  display: none;
+}
+#game.minimal #overview {
+  opacity: 0.92;
+}
+#game.minimal #left {
+  width: 245px;
+}
+#game #route {
+  border-color: #bb9659;
+}
+#game .film-screen {
+  border-bottom: 1px solid #d8b46c77;
+}
+#game #sheet .orders .ord-destination {
+  background: #0b162156;
+}
+#game #sheet button.base-card {
+  border-radius: 6px;
+}
+#game #sheet button.base-card[aria-pressed='true'] {
+  border-color: #efc578;
+}
+#game #sheet .base-head {
+  background: var(--wash);
+}
+#game #sheet .base-detail {
+  background: #0718254a;
+}
+#game #sheet .ord-target {
+  border: 1px solid #5f7b8d;
+}
+@media (max-width: 1450px) {
+  #game.started #bar {
+    gap: 10px;
+    padding-inline: 13px;
+  }
+  #game.started #bar #status .nation {
+    max-width: 94px;
+  }
+  #game.started #bar #actions .nav-topic {
+    min-width: 55px;
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 1250px) {
+  #game:not(.started) #bar #status {
+    display: none;
+  }
+  #game.started #bar .brand b {
+    display: none;
+  }
+  #game #bar #nav-hint {
+    font-size: 12px;
+  }
+  #game.started #bar #status button {
+    font-size: 13px;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #game.started #bar #actions .nav-topic {
+    font-size: 11.5px;
+    min-width: 52px;
+    padding-inline: 5px;
+  }
+  #game.started #bar #actions {
+    gap: 1px;
+  }
+  #game.started #bar #actions .barline {
+    margin-inline: 2px;
+  }
+}
+@media (max-width: 1070px) {
+  #game.started #bar #status .nation {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  #game {
+    --panel: 276px;
+  }
+  #game #bar #nav-hint {
+    display: none;
+  }
+  #game.started #bar .brand {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  #game.started #bar .brand > svg,
+  #game.started #bar .brand b {
+    display: none;
+  }
+  #game.started #bar .seal svg {
+    width: 36px;
+    height: 36px;
+  }
+  #game #bar #actions .square {
+    width: 30px;
+  }
+  #game #news {
+    max-width: 21vw;
+  }
+  #game #mission {
+    display: none;
+  }
+  #game #overview {
+    width: 139px;
+  }
+}
+@media (max-width: 960px) {
+  #game {
+    --panel: 260px;
+  }
+  #game.started #bar .brand {
+    display: none;
+  }
+  #game.started #bar #status .gain,
+  #game.started #bar #status .nation {
+    display: none;
+  }
+  #game.started #bar {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  #game.started #bar #actions .nav-topic {
+    min-width: 45px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  #game.started #bar #actions .barline {
+    display: none;
+  }
+  #game.started #bar #status button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  #game.started #bar #status .nav-medal {
+    width: 17px;
+    height: 17px;
+  }
+  #game #bar #actions .nav-topic {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  #game #toast {
+    max-width: 65vw;
+  }
+  #game #news {
+    display: none;
+  }
+}
+@media (max-height: 800px) {
+  #game #bar {
+    height: 57px;
+  }
+  #game.started #left {
+    max-height: calc(100% - 89px);
+  }
+  #game #controls button.square {
+    height: 32px;
+    min-height: 32px;
+  }
+  #game #bar .nav-medal {
+    height: 26px;
+    width: 26px;
+  }
+  #game .welcome .identity {
+    margin-bottom: 11px;
+  }
+  #game #left {
+    gap: 9px;
+    top: 13px;
+  }
+  #game #panel .pad {
+    padding: 13px;
+  }
+}
+@media (max-height: 701px) {
+  #game #left {
+    max-height: calc(100% - 24px);
+    top: 10px;
+    left: 11px;
+    gap: 7px;
+  }
+  #game.started #left {
+    max-height: calc(100% - 68px);
+  }
+  #game #bar {
+    height: 53px;
+  }
+  #game #bar .nav-medal {
+    height: 24px;
+    width: 24px;
+  }
+  #game #lookup {
+    height: 35px;
+  }
+  #game #controls {
+    gap: 6px;
+  }
+  #game #clock,
+  #game #controls {
+    top: 10px;
+  }
+  #game #news,
+  #game #overview,
+  #game #layers {
+    bottom: 10px;
+  }
+  #game #panel .cardhead {
+    padding-block: 2px;
+    min-height: 31px;
+  }
+  #game #panel .pad {
+    padding: 11px 13px;
+  }
+  #game .welcome-art {
+    height: clamp(40px, calc(100dvh - 565px), 80px);
+  }
+  #game #panel .welcome .intro {
+    font-size: 13px;
+    margin-block: 5px 10px;
+  }
+  #game .welcome .facts {
+    gap: 5px;
+  }
+  #game #mission {
+    display: none;
+  }
+}
+@media (max-height: 597px) {
+  #game #controls button.square {
+    height: 29px;
+    min-height: 29px;
+  }
+  #game #controls #north {
+    width: 45px;
+    height: 45px;
+    min-height: 45px;
+  }
+  #game #controls #north svg {
+    width: 43px;
+    height: 43px;
+  }
+  #game .welcome-art {
+    display: none;
+  }
+  #game #panel .welcome .identity {
+    margin-bottom: 6px;
+  }
+  #game .welcome .facts {
+    padding-block: 6px;
+    font-size: 12px;
+    margin: 3px 0 7px;
+  }
+  #game #panel .explore-city {
+    min-height: 29px;
+  }
+  #game #panel .pad {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 835px) {
+  #game.started #bar #actions .nav-topic span {
+    display: none;
+  }
+  #game.started #bar #actions .nav-topic {
+    min-width: 32px;
+    padding-inline: 3px;
+    height: 37px;
+  }
+  #game #bar #actions .nav-medal {
+    height: 23px;
+    width: 23px;
+  }
+  #game #bar .brand {
+    font-size: 0;
+  }
+  #game .flight-count {
+    transform: translate(6px, -3px);
+  }
+  #game #status .barline {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  #game.started #bar {
+    height: auto;
+    padding: 3px;
+  }
+  #game #bar #actions {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  #game #bar #status {
+    min-height: 29px;
+  }
+  #game #bar .brand {
+    display: none;
+  }
+  #game #bar {
+    height: auto;
+    min-height: 48px;
+    padding-inline: 4px;
+  }
+  #game #bar #actions button.nav-topic span {
+    display: none;
+  }
+  #game #bar #actions {
+    margin: auto;
+  }
+  #game #toast {
+    max-width: 87vw;
+  }
+  #game.started #controls {
+    top: 57px;
+  }
+}
+#game #bar #actions .nav-topic.trial {
+  border-color: #b6985a;
+  color: #ffe4aa;
+}
+#game #bar #actions .trial svg {
+  width: 22px;
+  height: 22px;
+  color: #fcd990;
+}
+@media (max-width: 1175px) {
+  #game #bar #nav-hint {
+    display: none;
+  }
+}
+@media (min-width: 1176px) and (max-width: 1365px) {
+  #game #bar .era,
+  #game:not(.started) #bar #status {
+    display: none;
+  }
+}
+@media (max-width: 938px) {
+  #game:not(.started) #bar .brand b {
+    display: none;
+  }
+}
+#game #overview #map-names {
+  font-weight: 750;
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  font-size: 11px;
+  min-height: 25px;
+  color: var(--brass);
+  padding: 4px 0 1px;
+}
+#game #overview #map-names svg {
+  width: 12px;
+  height: 12px;
+  transform: rotate(90deg);
+}
+#game #overview #map-names[hidden] {
+  display: none;
+}
+
+/* Make the treasury adapt to long campaign names and late-game balances. */
+@media (max-width: 1400px) {
+  #game.started #bar .brand b {
+    display: none;
+  }
+}
+@media (max-width: 1190px) {
+  #game.started #bar #status .nation {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  #game.started #bar #status .gain {
+    display: none;
+  }
+  #game.started #news {
+    display: none;
+  }
+  #game.started #left {
+    max-height: calc(100% - 70px);
+  }
+}
+
+#game.started #bar #status button[data-act='home'] {
+  min-width: 43px;
+  overflow: hidden;
+}
+#game.started #bar #status button[data-act='home'] img {
+  flex-shrink: 0;
+}
+#game.started #bar #status button:not([data-act='home']) {
+  flex-shrink: 0;
+}
+
+#game #hover {
+  inset: 0 auto auto 0;
+  max-width: min(310px, 52vw);
+  font-weight: 760;
+  line-height: 1.25;
+  border: 1px solid #cba86d;
+  background: linear-gradient(180deg, #243344f7, #0c1926fa);
+  box-shadow:
+    0 3px 9px #0008,
+    inset 0 0 0 2px #0c1625;
+  color: #fff6df;
+  font-size: 13px;
+  padding: 9px 12px;
+}
+#game #hover > div,
+#game #hover small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#game #hover > div {
+  font-size: 15px;
+}
+#game #hover .flag {
+  width: 24px;
+  height: 17px;
+}
+#game #hover small {
+  font-size: 13px;
+  color: #cadce5;
+  margin-top: 4px;
+}
+#game #hover small.trip-estimate {
+  color: #ffda87;
+}
+#game #hover small.trip-warn {
+  color: #ffaf94;
+}
+#game #hover svg {
+  width: 14px;
+  height: 14px;
+}

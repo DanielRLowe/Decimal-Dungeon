@@ -28,6 +28,11 @@
     <link rel="stylesheet" href="atlas-diplomacy.css" />
     <link rel="stylesheet" href="atlas-supply.css" />
     <link rel="stylesheet" href="atlas-pachinko.css" />
+    <link rel="stylesheet" href="atlas-command.css" />
+    <link rel="stylesheet" href="atlas-cinema.css" />
+    <link rel="stylesheet" href="atlas-sky.css" />
+    <link rel="stylesheet" href="atlas-finish.css" />
+    <link rel="stylesheet" href="atlas-desk.css" />
     <script defer src=".atlas-settings.js"></script>
     <script defer src="campaign-data.js"></script>
     <script defer src="capitals.js"></script>
@@ -55,6 +60,7 @@
     <script defer src="atlas-citizens.js"></script>
     <script defer src="strategy.js"></script>
     <script defer src="atlas-models.js"></script>
+    <script defer src="atlas-scenery.js"></script>
     <script defer src="atlas-ui/art.js"></script>
     <script defer src="atlas-ui/game.js"></script>
   </head>
@@ -63,6 +69,7 @@
       <header id="bar">
         <div class="brand"><span class="seal"></span> Atlas <b>Command</b></div>
         <div id="status"></div>
+        <div id="nav-hint" hidden></div>
         <nav id="actions" aria-label="Game"></nav>
       </header>
       <main id="map" aria-label="World strategy map">
@@ -73,7 +80,7 @@
           aria-label="Arrow keys pan the map. Press slash to find any country."
         ></canvas>
         <div id="shade"></div>
-        <div id="loader">Preparing the atlas…</div>
+        <div id="loader"><div><b>Atlas <span>Command</span></b><small>Preparing the atlas…</small></div></div>
         <div id="hover" hidden></div>
         <div id="controls"></div>
         <div id="left">
@@ -83,7 +90,7 @@
               ><input
                 id="search"
                 type="search"
-                placeholder="Find country, region or city"
+                placeholder="Country or city"
                 autocomplete="off"
                 aria-label="Find country, region or city"
                 aria-controls="results"
@@ -99,7 +106,8 @@
         <div id="layers" class="glass"></div>
         <div id="overview" class="glass">
           <canvas id="mini" width="320" height="173" aria-label="Overview"></canvas>
-          <div></div>
+          <div id="map-caption">World overview</div>
+          <button id="map-names" type="button" data-act="names" hidden></button>
         </div>
         <div id="news" hidden></div>
         <div id="dispatch-alert" role="status" class="glass" hidden></div>

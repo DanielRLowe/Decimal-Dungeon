@@ -1,3 +1,12 @@
+import { recordMap, recoverMaps } from './history.mjs';
+import { showRecap } from './recap.js';
+import { journeys, remainingPaths } from './journeys.mjs';
+import { greatProjects, goalCabinet, rankings, preferences, directory } from './desk.js';
+import { mapPortion, travelTable } from './portions.mjs';
+import { mapInspector } from './inspection.js';
+import { readySky, refuel } from './skyship.mjs';
+import { skyport } from './skyport.js';
+import { bindNavigation, defaultControl } from './navigation.mjs';
 import {
   agreementBlock,
   battleNote,
@@ -10,17 +19,19 @@ import {
 } from './deployment.js';
 import { overview } from './defense.js';
 import { buildingPanel, buildingStrip, buildingMeter } from './building-panel.js';
-import { facilityIcon } from './facilities.js';
 import { openOrders } from './orders.js';
 import { standingOrders } from './standing.js';
 import { citizenUI } from './citizens.js';
-import { openTraining } from './training.js';
+import { openHeadquarters, miniature } from './headquarters.js';
 import { places, placesIn, placeMatches, clean, knox, regionFor } from './places.js';
 import { openCity, loadCity } from './city.js';
 import { AtlasMap } from './map.js';
 import { guide } from './guide.js';
 import playtime from './playtime.cjs';
 
+import { theater, exercises } from './theater.js';
+import { effects } from './score.js';
+import { entry, MAX_SCENES, safeHistory, resultText } from './chronicle.mjs';
 const S = AtlasStrategy,
   B = AtlasBorders,
   L = AtlasLearning,
@@ -43,6 +54,12 @@ const rose = (large) =>
   `<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#f2cb85"><circle r="39" stroke-width="2"/><circle r="32"/>${Array.from({ length: 36 }, (_, i) => '<path d="M0 -39v' + (i % 3 ? 3 : 6) + '" transform="rotate(' + i * 10 + ')"/>').join('')}</g><g fill="#efcf8b">${[0, 90, 180, 270].map((a) => '<path transform="rotate(' + a + ')" d="M0 -46L9 -9L0 0L-9 -9Z"/><path transform="rotate(' + a + ')" d="M0 -39V-2L7 -9Z" fill="#8f6730"/>').join('')}</g><circle r="7" fill="#132733" stroke="#fff3d4" stroke-width="3"/>${large ? '<text fill="#fff1ce" x="-5" y="-33" font-size="14" font-weight="900" stroke="#102331" stroke-width="3" paint-order="stroke">N</text>' : ''}</svg>`;
 const btn = (action, content, cls = '', title = '', disabled = false) =>
   `<button type="button" class="${cls}" data-act="${html(action)}" ${title ? 'title="' + html(title) + '" aria-label="' + html(title) + '"' : ''} ${disabled ? 'disabled' : ''}>${content}</button>`;
+const medal = (i) =>
+  '<i class="nav-medal" aria-hidden="true" style="background-position:' +
+  ((i % 4) * 100) / 3 +
+  '% ' +
+  Math.floor(i / 4) * 50 +
+  '%"></i>';
 const sq = (a, k, t) => btn(a, icon(k), 'square', t);
 const flag = (id) => '<img class="flag" alt="" src="' + html(N[id].flag || AtlasArt.flags[N[id].iso2]) + '">';
 const piece = (k) => {
@@ -89,7 +106,8 @@ let deployments = [],
 let spot = null,
   target = null,
   waitForInfluence = false;
-let moving = null,
+let portion = null,
+  moving = null,
   s = null,
   selected = B.design.length ? N.length - 1 : 58,
   campaign = uid(),
@@ -100,9 +118,17 @@ let moving = null,
   paused = false,
   speed = 1,
   part = 0;
+let historyLog = [],
+  mapLog = [],
+  ship = null;
+let trips = new Map();
+let travel;
 let prefs = {
+  cinema: 'all',
+  countryNames: false,
   bordersOnly: false,
   quality: 'balanced',
+  controls: defaultControl(),
   motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
   music: false,
   sound: true,
@@ -117,7 +143,19 @@ const compact = (num) =>
     ? 'Unknown'
     : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(num);
 // Keep the v1 backup shape. Only confirmed orders and named groups persist.
-const world = () => ({ version: 1, campaign, s, selected, route: [], prefs, speed, layer });
+const world = () => ({
+  version: 1,
+  campaign,
+  s,
+  selected,
+  route: [],
+  prefs,
+  speed,
+  layer,
+  historyLog,
+  mapLog,
+  ship,
+});
 function valid(v, rules = S, nations = N) {
   return (
     v?.version === 1 &&
@@ -140,7 +178,15 @@ function load(v) {
   spot = null;
   ({ s, selected, campaign, prefs, layer, speed } = v);
   buildingFilter = '';
+  historyLog = safeHistory(v.historyLog, s);
+  mapLog = recoverMaps(s, v.mapLog);
+  ship = readySky(s, v.ship);
+  if (ship) refuel(s, ship);
+  if (!['all', 'battles', 'off'].includes(prefs.cinema))
+    prefs.cinema = prefs.cinema === false ? 'off' : 'all';
   prefs.bordersOnly = prefs.bordersOnly === true;
+  prefs.countryNames = prefs.countryNames === true;
+  if (!['trackpad', 'mouse'].includes(prefs.controls)) prefs.controls = defaultControl();
   if (!Number.isInteger(prefs.difficulty) || !S.DIFFICULTIES[prefs.difficulty]) delete prefs.difficulty;
   if (s) S.upgrade(s);
   clearSelection();
@@ -154,7 +200,7 @@ let savedTime;
 try {
   savedTime = JSON.parse(localStorage.getItem(playtime.key));
 } catch {}
-const clock = playtime.create(globalThis.AtlasPlaySettings, uid, savedTime);
+const clock = playtime.create(globalThis.AtlasPlaySettings, uid, savedTime, __ATLAS_MATH_ENABLED__);
 function storeTime() {
   try {
     localStorage.setItem(playtime.key, JSON.stringify(clock.snapshot()));
@@ -212,6 +258,14 @@ const citizens = citizenUI({
   resume,
   render,
   locked: () => clock.locked,
+  recordBattle(event) {
+    const record = entry(event);
+    historyLog = [record, ...historyLog].slice(0, MAX_SCENES);
+    // Finish closing the citizens panel before starting the replay.
+    return () => {
+      if (showScene(record)) cinema.play(record, true);
+    };
+  },
 });
 const music = new Audio('assets/atlas-command.m4a');
 const study = new Audio('assets/atlas-study.m4a');
@@ -271,7 +325,7 @@ function toast(text) {
   clearTimeout(timer);
   $('toast').textContent = text;
   $('toast').hidden = false;
-  timer = setTimeout(() => ($('toast').hidden = true), 3300);
+  timer = setTimeout(() => ($('toast').hidden = true), text.length > 66 ? 4000 : 2300);
 }
 function celebrate(ids, achievement, gained, rewards) {
   clearTimeout(celebration);
@@ -301,10 +355,11 @@ function celebrate(ids, achievement, gained, rewards) {
 }
 function clearSelection() {
   moving = null;
+  portion = null;
   target = null;
   waitForInfluence = false;
 }
-function selectUnits(ids, destination = null) {
+function selectUnits(ids, destination = null, share = null) {
   const ready = new Set(S.readyUnits(s));
   const list = ids.filter((id) => ready.has(id));
   if (!list.length) {
@@ -318,6 +373,7 @@ function selectUnits(ids, destination = null) {
     return;
   }
   moving = list;
+  portion = share ? { ...share, total: share.basis.length } : null;
   $('toast').hidden = true;
   target = destination;
   waitForInfluence = false;
@@ -338,11 +394,13 @@ function planMove(id, additive = false) {
   selectUnits(ids, additive ? target : null);
   return true;
 }
-function units(destination = null, prepared = null) {
+function units(destination = null, prepared = null, site = null) {
   openOrders({
     s,
     initial: prepared ?? moving,
     initialTarget: destination,
+    initialSite: site ?? (moving && prepared == null ? portion?.site : null) ?? null,
+    initialShare: moving && prepared == null && site == null ? portion : null,
     flag,
     selected,
     icon,
@@ -352,9 +410,10 @@ function units(destination = null, prepared = null) {
     modal,
     dialog,
     save,
-    onChoose(ids, to) {
-      selectUnits(ids, to);
-      if (to != null) map.focus(to);
+    onPreview: cinema.preview,
+    onChoose(ids, to, share) {
+      selectUnits(ids, to, share);
+      if (to != null) map.frameRoute(map.order?.paths, to, true);
     },
     onDispatch: (ids, to) => dispatch(ids, to, true),
     onDefense: () => command(),
@@ -403,49 +462,89 @@ function standing(id, selection = []) {
     },
   });
 }
+function applyPortion(percent) {
+  if (!portion || !(percent > 0 && percent <= 100)) return;
+  portion.percent = percent;
+  const { ids, total } = mapPortion(s, portion.basis, target, percent, S);
+  if (ids.length) moving = ids;
+  portion.total = total;
+}
 function ordersPanel() {
-  const reachable = S.orderTargets(s, moving);
-  const list = (ownedHere) =>
-    reachable.filter((i) => owned(i) === ownedHere).sort((a, b) => name(a).localeCompare(name(b)));
-  const attacks = list(false),
-    defense = list(true);
-  const summary = Object.keys(group)
-    .map((type) => {
-      const count = s.units.filter((u) => u.type === type && moving.includes(u.id)).length;
-      return count ? '<span>' + group[type] + ' × ' + count + '</span>' : '';
-    })
-    .join('');
+  const targets = travel.targets,
+    nearby = (isOurs) =>
+      targets
+        .filter((id) => owned(id) === isOurs)
+        .sort((left, right) => name(left).localeCompare(name(right))),
+    many = targets.length > 10,
+    enemies = nearby(false).slice(0, many ? 4 : 10),
+    friends = nearby(true)
+      .sort(
+        (a, b) =>
+          Number(s.warnings.some((w) => w.target === b)) - Number(s.warnings.some((w) => w.target === a)),
+      )
+      .slice(0, many ? 4 : 10),
+    selectedIds = new Set(moving),
+    summary = Object.keys(group)
+      .map((type) => {
+        const count = s.units.filter((unit) => unit.type === type && selectedIds.has(unit.id)).length;
+        return count ? '<span>' + group[type] + ' × ' + count + '</span>' : '';
+      })
+      .join('');
   return (
-    '<div class="pad"><div class="row between"><span class="eyebrow">Troop orders</span>' +
+    '<div class="pad map-orders"><div class="row between"><span class="eyebrow">Troop orders</span>' +
     sq('cancelMove', 'X', 'Cancel orders') +
-    '</div>' +
-    '<h2>' +
+    '</div><h2>' +
     moving.length +
     ' selected</h2><div class="unit-summary row wrap">' +
     summary +
     '</div>' +
-    '<p class="order-help">Click a highlighted country to attack or defend. Shift-click troops to change your selection.</p>' +
-    '<div class="pair">' +
-    btn('selectAll', icon('Users') + ' Select all', 'secondary') +
-    btn('units', 'Manage groups', 'secondary') +
+    (portion && portion.basis.length > 1
+      ? '<div class="map-portion"><small>' +
+        (target == null ? 'Choose a highlighted country' : portion.total + ' can reach ' + show(target)) +
+        '</small><div class="ord-percent">' +
+        [25, 50, 75, 100]
+          .map((percent) =>
+            btn(
+              'share:' + percent,
+              percent === 100 ? 'All' : percent + '%',
+              percent === portion.percent ? 'secondary active' : 'secondary',
+              'Send ' + percent + '% of reachable units',
+            ),
+          )
+          .join('') +
+        '</div></div>'
+      : '<p class="order-help">Pick a highlighted country. Shift-click troops to change your selection.</p>') +
+    '<div class="' +
+    (portion ? 'map-adjust' : 'pair') +
+    '">' +
+    (portion
+      ? ''
+      : btn(
+          'selectAll',
+          icon('Users') + ' All troops',
+          'secondary',
+          'Select every ready unit, including guards',
+        )) +
+    btn('units', icon('SlidersHorizontal') + ' Adjust troops', portion ? 'secondary full' : 'secondary') +
     '</div>' +
-    (attacks.length
+    (many
+      ? btn('destinations', icon('Search') + ' Browse destinations', 'secondary full route-search')
+      : '') +
+    (enemies.length
       ? line +
         '<div class="eyebrow">Attack</div><div class="row wrap orders-picks">' +
-        attacks.map(chip).join('') +
+        enemies.map(chip).join('') +
         '</div>'
       : '') +
-    (defense.length
+    (friends.length
       ? line +
         '<div class="eyebrow">Defend</div><div class="row wrap orders-picks">' +
-        defense.map(chip).join('') +
+        friends.map(chip).join('') +
         '</div>'
       : '') +
-    (!reachable.length
-      ? '<p>No destinations for this selection. Try a different group, train at another holding or check your agreements.</p>'
-      : '') +
-    line +
-    btn('cancelMove', 'Cancel selection', 'secondary full') +
+    (targets.length
+      ? ''
+      : '<p>No destinations for this selection. Try a different group, train at another holding or check your agreements.</p>') +
     '</div>'
   );
 }
@@ -541,7 +640,7 @@ function dispatch(ids, to, focus = false) {
   selected = to;
   collapsed = false;
   accept(order, 'Groups heading to ' + name(to) + ' · Arrival by day ' + (s.day + order.days));
-  if (focus) map.focus(to);
+  if (focus) map.frameRoute(order.paths, to);
 }
 function command(section = 'borders') {
   clearAdvisory();
@@ -672,10 +771,11 @@ function pick(id, zoom) {
       target = id;
       selected = id;
       collapsed = false;
-      if (zoom) map.focus(id, zoom);
     } else target = null;
+    applyPortion(portion?.percent);
     waitForInfluence = false;
     render();
+    if (id >= 0 && (zoom || map.routeClipped(map.order?.paths))) map.frameRoute(map.order?.paths, id, true);
     return;
   }
   if (placing) {
@@ -692,18 +792,25 @@ function pick(id, zoom) {
   save();
   if (zoom && id >= 0) map.focus(id, zoom);
 }
+const inspector = mapInspector($('hover'), { flag, html, cap, show, icon });
 const map = new AtlasMap($('map'), $('mini'), {
+  nameMode(wide) {
+    $('map-names').hidden = !wide;
+    $('map-caption').hidden = wide;
+  },
   projection: (isGlobe) => {
     $('game').classList.toggle('globe', isGlobe);
     document.querySelector('[data-act="globe"]')?.setAttribute('aria-pressed', String(isGlobe));
-    $('hover').hidden = true;
+    inspector.clear(map);
   },
   unit: (id, additive) => !!s && !placing && planMove(id, additive),
+  travel: (to) => action('track:' + to),
   stack(country) {
     if (!s || moving || placing) return;
     pick(country);
-    if (owned(country)) units();
+    if (owned(country)) units(null, null, country);
   },
+  skyship: () => action('skyship'),
   facility: visitFacility,
   offset: () => (collapsed || innerWidth < 680 ? 0 : $('left').offsetWidth * 0.51),
   fallback: () => {
@@ -727,20 +834,28 @@ const map = new AtlasMap($('map'), $('mini'), {
   },
   place: focusPlace,
   hover: (id, x, y, poi) => {
-    const a = $('hover');
-    a.hidden = !poi && (id < 0 || id === selected);
-    if (!a.hidden) {
-      a.textContent = poi ? poi.name + ' · ' + poi.label : name(id);
-      a.style.left = Math.max(5, Math.min(map.v.w - a.offsetWidth - 5, x + 14)) + 'px';
-      a.style.top = Math.max(y - 38, 4) + 'px';
-    }
+    inspector.inspect(map, id, x, y, poi, travel);
+  },
+});
+const cinema = theater({
+  table: () => map.table,
+  config: () => prefs,
+  state: () => s,
+  show,
+  html,
+  flag,
+  icon,
+  name,
+  canWatch: () => (clock.locked ? (requestTime(), false) : true),
+  sound: (cue) => {
+    if (prefs.sound) effects(audio, cue);
   },
 });
 document.querySelector('.seal').innerHTML = rose(false);
 document.querySelector('#lookup span').innerHTML = icon('Search');
 $('controls').innerHTML =
   `<button type="button" data-act="north" id="north" title="Face north" aria-label="Face north">${rose(true)}</button>
- <div class="glass">${sq('globe', 'Earth', 'Toggle globe view (G)') + sq('plus', 'Plus', 'Zoom in') + sq('minus', 'Minus', 'Zoom out') + line + sq('world', 'Maximize2', 'View whole world on the flat map') + sq('focus', 'LocateFixed', 'Go to selection')}</div>
+ <div class="glass">${sq('globe', 'Earth', 'Toggle globe view (G)') + sq('plus', 'Plus', 'Zoom in') + sq('minus', 'Minus', 'Zoom out') + line + sq('world', 'Maximize2', 'View whole world on the flat map') + sq('focus', 'LocateFixed', 'Go to selection') + sq('empire', 'Scan', 'Show my empire (E)')}</div>
  <div class="glass only3d">${sq('tilt', 'Box', 'Switch camera tilt') + sq('left', 'RotateCcw', 'Rotate left') + sq('right', 'RotateCw', 'Rotate right')}</div>`;
 const planning = () => !!((moving && !waitForInfluence) || placing);
 function updateCountdown() {
@@ -752,6 +867,8 @@ function updateCountdown() {
 }
 function renderBar(rows = s ? borders(s) : []) {
   $('game').classList.toggle('started', !!s);
+  $('game').dataset.controls = prefs.controls;
+  $('game').classList.toggle('minimal', collapsed);
   $('status').innerHTML =
     divide +
     (s
@@ -761,42 +878,56 @@ function renderBar(rows = s ? borders(s) : []) {
           '',
           'Go home',
         ) +
-        btn(
-          'standings',
-          icon('Flag') + S.total(s) + ' / ' + (s.victory ? N.length : S.GOAL),
-          '',
-          'Standings',
-        ) +
+        btn('standings', medal(9) + S.total(s) + ' / ' + (s.victory ? N.length : S.GOAL), '', 'Standings') +
         btn(
           'income',
-          icon('Coins') + s.points + ' <span class="gain">+' + S.income(s) + '/day</span>',
+          medal(10) + s.points + ' <span class="gain">+' + S.income(s) + '/day</span>',
           'gold',
           'Development points',
         ) +
         btn(
           'income',
-          icon('Compass') + s.influence + ' <span class="gain">+' + S.influenceIncome(s) + '/day</span>',
+          medal(11) + s.influence + ' <span class="gain">+' + S.influenceIncome(s) + '/day</span>',
           'aqua',
           'Influence for expansion',
         )
       : '<span class="era">' + (B.design.length ? 'Custom map' : 'Modern world') + '</span>');
-  const nav = (a, k, t) => btn(a, icon(k) + '<span>' + t + '</span>', '', t);
+  const nav = (action, index, text) =>
+    btn(
+      action,
+      medal(index) +
+        '<span>' +
+        text +
+        '</span>' +
+        (action === 'skyship'
+          ? '<b class="flight-count">' + ship.fuel + '</b>'
+          : action === 'news' && s?.warnings.length
+            ? '<b class="flight-count urgent">' + s.warnings.length + '</b>'
+            : ''),
+      'nav-topic',
+      action === 'skyship' ? 'Skyship · ' + ship.fuel + ' fuel' : text,
+    );
   $('actions').innerHTML =
     (s
-      ? nav('goals', 'Target', 'Goals') +
-        nav('policy', 'Landmark', 'Policy') +
-        nav('units', 'Shield', 'Troops') +
-        nav('citizens', 'Users', 'Citizens') +
-        nav('news', 'Newspaper', 'News')
-      : nav('borders', 'Map', 'Edit borders')) +
-    nav('practice', 'NotebookPen', 'Practice') +
-    nav('academy', 'GraduationCap', 'Academy') +
+      ? nav('goals', 0, 'Goals') +
+        nav('policy', 1, 'Policy') +
+        nav('units', 2, 'Troops') +
+        nav('citizens', 3, 'Citizens') +
+        nav('skyship', 4, 'Skyship') +
+        nav('news', 5, 'News')
+      : btn(
+          'drill',
+          icon('Swords') + '<span>Try a battle</span>',
+          'nav-topic trial',
+          'Try a free practice battle',
+        ) + nav('borders', 8, 'Edit borders')) +
+    (clock.enabled ? nav('practice', 6, 'Practice') + nav('academy', 7, 'Academy') : '') +
     divide +
     sq('music', prefs.music ? 'Volume2' : 'VolumeX', prefs.music ? 'Mute music' : 'Play music') +
     sq('guide', 'CircleHelp', 'How to play') +
     sq('settings', 'Settings', 'Settings');
   $('clock').hidden = !s;
-  $('mission').hidden = !s;
+  $('mission').hidden = !s || !!moving || collapsed;
   if (s) {
     const stopped = paused || planning() || clock.locked;
     $('clock').innerHTML =
@@ -812,13 +943,15 @@ function renderBar(rows = s ? borders(s) : []) {
               btn('speed:' + k, k + '×', k === speed && !stopped ? 'active' : '', 'Play at ' + k + '×'),
             )
             .join('')) +
-      divide +
-      btn(
-        'time',
-        icon('Timer') + '<b id="remaining"></b>',
-        'time',
-        clock.locked ? 'Solve to unlock more time' : 'Playing time until the next math break',
-      );
+      (clock.enabled
+        ? divide +
+          btn(
+            'time',
+            icon('Timer') + '<b id="remaining"></b>',
+            'time',
+            clock.locked ? 'Solve to unlock more time' : 'Playing time until the next math break',
+          )
+        : '');
     updateCountdown();
     const goals = S.goals(s);
     const united = S.total(s) === N.length;
@@ -870,7 +1003,9 @@ function renderBar(rows = s ? borders(s) : []) {
         html(
           s.warnings.length
             ? 'Challenge in ' + name(s.warnings[0].target) + ' · Day ' + s.warnings[0].due
-            : s.news[0]?.text,
+            : s.day === 1 && s.news[0]?.text?.includes('is your capital.')
+              ? cap(s.home).name + ' is your capital. Choose a neighbor.'
+              : s.news[0]?.text,
         ) +
         '</span>',
       s.warnings.length ? 'danger' : '',
@@ -939,7 +1074,7 @@ async function explore(isKnox = false, project = null) {
         ? null
         : {
             get time() {
-              return clock.locked ? 'Unlock' : clock.display;
+              return clock.enabled ? (clock.locked ? 'Unlock' : clock.display) : 'Day ' + s.day;
             },
             get running() {
               return watch && owned(id) && !paused && !clock.locked;
@@ -991,6 +1126,7 @@ async function explore(isKnox = false, project = null) {
       sq,
       html,
       quality: prefs.quality,
+      controls: prefs.controls,
       allow3D: !!map.table,
       db,
       code,
@@ -1095,38 +1231,59 @@ function panel() {
     '</h1><small>' +
     html(n.region) +
     '</small></div></div>';
-  const geography = placing
-    ? ''
-    : spotCard() +
-      exploreBtn(selected) +
+  const toolsMenu = () =>
+      spotCard() +
+      '<div class="home-tools">' +
+      (hasDistrict(selected)
+        ? btn(
+            'explore',
+            icon('MapPinned') + 'Explore',
+            'textlink',
+            'Explore ' + DungeonCapitals.get(selected).name + (map.table ? ' in 3D' : ''),
+          )
+        : '') +
+      btn('city', icon('Focus') + 'Capital', 'textlink', 'Zoom to capital') +
+      btn('browse:cities', icon('Map') + 'Places', 'textlink', 'Cities and regions') +
       btn(
-        'browse:cities',
-        icon('Map') + ' Cities & regions ' + icon('ChevronRight'),
-        'secondary full browse',
-      );
-  const profile = btn(
-    'profile',
-    (n.custom ? 'Map details ' : 'Country profile ') + icon('ArrowUpRight'),
-    'textlink',
-  );
+        'profile',
+        icon('ScrollText') + 'Profile',
+        'textlink',
+        n.custom ? 'Map details' : 'Country profile',
+      ) +
+      (own
+        ? btn('edit', icon('Pencil') + 'Edit', 'textlink', 'Customize country')
+        : btn('pact', icon('Handshake') + 'Pact', 'textlink', 'Agreements')) +
+      '</div>',
+    profile = btn(
+      'profile',
+      (n.custom ? 'Map details ' : 'Country profile ') + icon('ArrowUpRight'),
+      'textlink',
+    );
   if (!s)
     return (
       head('Choose your nation') +
-      '<div class="pad">' +
+      '<div class="welcome-art" aria-hidden="true"></div><div class="pad welcome">' +
       identity +
-      geography +
-      '<p class="intro">Choose from ' +
-      N.length +
-      ' countries. Grow your economy and race eight rivals to 25.</p>' +
-      line +
-      facts(n) +
-      '<div class="row between">' +
-      profile +
-      btn('random', icon('Shuffle') + ' Surprise me', 'textlink') +
-      '</div>' +
-      line +
+      '<p class="intro">Race 8 rivals to <b>25 countries</b>. Keep going to unite the world.</p>' +
       btn('lead', 'Lead ' + show(selected) + icon('ArrowRight'), 'primary full') +
-      '</div>'
+      '<div class="row between welcome-picks">' +
+      btn('random', icon('Shuffle') + ' Surprise me', 'textlink') +
+      (n.code !== 'MEX'
+        ? btn(
+            'locate:' + N.find((nation) => nation.code === 'MEX').id,
+            'Try Mexico',
+            'textlink',
+            'An easy start with nearby countries',
+          )
+        : profile) +
+      '</div>' +
+      spotCard() +
+      facts(n) +
+      exploreBtn(selected) +
+      '<div class="row between welcome-links">' +
+      btn('browse:cities', icon('Map') + ' Cities & regions', 'textlink') +
+      (n.code === 'MEX' ? '' : profile) +
+      '</div></div>'
     );
   const warn = s.warnings.find((w) => w.target === selected),
     pact = S.relation(s, selected);
@@ -1146,7 +1303,9 @@ function panel() {
           ? html(owner.personality) + ' rival'
           : 'Independent nation',
     ) +
-    '<div class="pad">' +
+    '<div class="pad' +
+    (!placing && layer !== 'Buildings' ? (own ? ' homeland' : ' abroad') : '') +
+    '">' +
     identity;
   if (placing)
     return (
@@ -1166,43 +1325,71 @@ function panel() {
   if (layer === 'Defense') t += defenseKey();
   if (warn)
     t += btn(
-      'command',
+      'quick',
       icon('TriangleAlert') +
         ' Challenge by day ' +
         warn.due +
         (S.guardRisk(s, selected) ? ' · Loss risk' : ''),
       'danger full order-cta',
     );
-  if (owner && !own) t += '<p>Led by ' + html(owner.name) + '</p>';
+  if (owner && !own)
+    t +=
+      '<div class="overlord row">' +
+      flag(owner.home) +
+      '<b>' +
+      html(owner.name) +
+      '</b> · ' +
+      S.total(s, owner.id) +
+      ' held</div>';
   if (own) {
     const ready = new Set(S.readyUnits(s));
     const here = s.units.filter((u) => u.country === selected && ready.has(u.id)).length;
+    const active = S.projects(s.countries[selected])
+        .slice()
+        .sort((a, b) => a.days - b.days)[0],
+      nearby = frontiers.filter(
+        (id) =>
+          n.neighbors.includes(id) ||
+          (s.countries[selected].built.includes('harbor') && S.harborRoutes(selected).includes(id)),
+      ),
+      choices = (nearby.length ? nearby : frontiers)
+        .slice()
+        .sort((a, b) => +(s.owners[b] === -1) - +(s.owners[a] === -1) || name(a).localeCompare(name(b)));
     t +=
-      '<div class="joy-commands">' +
-      btn('units', icon('Shield') + ' Move troops · ' + here + ' here', 'primary full') +
-      btn('train', 'Train', 'secondary') +
+      '<div class="home-actions">' +
+      btn(
+        'build',
+        miniature('city') + 'Build' + (active ? '<span class="job-days">' + active.days + 'd</span>' : ''),
+        'secondary',
+        active ? S.BUILDINGS[active.key].name + ' · ' + active.days + ' days left' : 'Build',
+      ) +
+      btn('train', miniature('infantry') + 'Train', 'secondary') +
+      btn('moveHere', miniature('jet') + 'Move', 'secondary', 'Move troops · ' + here + ' ready here') +
       '</div>' +
+      (choices.length
+        ? '<div class="next-lands"><div class="row between"><b>' +
+          (nearby.length ? 'Neighbors' : 'Frontier') +
+          '</b>' +
+          btn('front', 'See all ' + frontiers.length + icon('ChevronRight'), 'textlink') +
+          '</div><div class="row wrap">' +
+          choices
+            .slice(0, 3)
+            .map((id) =>
+              btn('pick:' + id, flag(id) + '<span>' + show(id) + '</span>', 'chip', 'Go to ' + name(id)),
+            )
+            .join('') +
+          '</div></div>'
+        : '') +
       citizens.panel(selected) +
-      buildingStrip(s, selected, tools) +
-      geography;
-    t +=
-      '<div class="row between muted">' +
-      html(cap(selected).name) +
-      btn('edit', icon('Pencil') + ' Customize', 'textlink') +
+      '<div class="row between here-count"><span>' +
+      icon('ShieldCheck') +
+      ' ' +
+      here +
+      ' ready here</span>' +
+      btn('quick', 'Defend here ' + icon('ChevronRight'), 'textlink') +
       '</div>' +
-      line;
-    t +=
-      '<div class="pair">' +
-      btn('build', icon('Hammer') + ' Build', 'secondary') +
-      btn('citizens', icon('Users') + ' Citizens', 'secondary') +
-      btn('city', icon('Focus') + ' Capital', 'secondary') +
-      btn('policy', icon('Landmark') + ' ' + html(S.POLICIES[s.policy].name), 'secondary') +
-      '</div>';
-    t +=
-      '<div class="row between">' +
-      profile +
-      btn('direct', 'Defend here ' + icon('Shield'), 'textlink') +
-      '</div>';
+      toolsMenu() +
+      buildingStrip(s, selected, tools);
   } else {
     if (owner) {
       const local = s.units.filter(
@@ -1240,42 +1427,83 @@ function panel() {
           'textlink full',
         );
     }
-    if (pending) t += '<p class="order-cta aqua">Troops arriving on day ' + pending.due + '</p>';
-    else if (can) t += btn('direct', icon('Flag') + ' Attack · choose troops', 'primary full order-cta');
-    t += buildingStrip(s, selected, tools) + geography;
-    if (!pending && !pact) t += matchupInfo(selected);
-    t +=
-      '<div class="row between">' +
-      profile +
-      btn('pact', icon('Handshake') + ' Agreements', 'textlink') +
-      '</div>';
-    if (!pending && !can)
-      t +=
-        line +
-        facts(n) +
-        (pact
-          ? ''
-          : '<p class="muted">Choose a country next to your territory or connected by a sea route.</p>');
-  }
-  if (frontiers.length) {
-    const list = frontiers
-      .slice()
-      .sort(
-        (a, b) =>
-          Number(n.neighbors.includes(b)) - Number(n.neighbors.includes(a)) || name(a).localeCompare(name(b)),
+    if (pending) t += tripCard(selected, pending);
+    else if (can)
+      t += btn('direct', icon('Flag') + ' Plan attack ' + icon('ArrowRight'), 'primary full order-cta');
+    if (!pending && !pact && can) t += matchupInfo(selected);
+    if (!pending && !can && !pact)
+      t += '<p class="out-of-reach">Reach this country by taking a neighbor or opening a sea route.</p>';
+    if (!pending && !can && !pact && !S.surrender(s, selected)) t += facts(n);
+    t += toolsMenu();
+    if (!pending && !pact)
+      t += btn('pact', icon('Handshake') + ' Make an agreement', 'secondary full talk-action');
+    if (frontiers.length)
+      t += btn(
+        'front',
+        icon('Compass') +
+          ' See ' +
+          frontiers.length +
+          ' available ' +
+          (frontiers.length === 1 ? 'country' : 'countries') +
+          icon('ChevronRight'),
+        'textlink full view-front',
       );
-    t +=
-      line +
-      '<div class="row between"><span class="eyebrow">' +
-      'Frontier' +
-      '</span>' +
-      btn('front', 'See all ' + frontiers.length + icon('ChevronRight'), 'textlink') +
-      '</div>' +
-      '<div class="row wrap">' +
-      list.slice(0, 5).map(chip).join('') +
-      '</div>';
-  } else if (S.total(s) < N.length) t += line + btn('treaties', 'Manage agreements', 'secondary full');
+    t += buildingStrip(s, selected, tools);
+  }
+  if (!frontiers.length && S.total(s) < N.length)
+    t += line + btn('treaties', 'Manage agreements', 'secondary full');
   return t + '</div>';
+}
+function tripCard(id, attack) {
+  const trip = trips.get(id);
+  if (!trip) return '<p class="order-cta aqua">Troops arriving on day ' + attack.due + '</p>';
+  const days = trip.arrival - s.day,
+    parts = Object.entries(trip.counts)
+      .map(
+        ([type, count]) => '<span title="' + group[type] + '">' + miniature(type) + '× ' + count + '</span>',
+      )
+      .join('');
+  return (
+    '<section class="arrivals"><div class="row between"><b>On the way</b><small>' +
+    days +
+    ' day' +
+    (days === 1 ? '' : 's') +
+    ' left</small></div><div class="trip-types">' +
+    parts +
+    '</div>' +
+    btn(
+      'track:' + id,
+      icon('Route') + 'View trip · Day ' + trip.arrival,
+      'secondary full',
+      'See the route to ' + name(id) + '. Arrive on day ' + trip.arrival + '.',
+    ) +
+    '</section>'
+  );
+}
+function tripLog() {
+  return trips.size
+    ? '<div class="trip-log"><small>On the way</small>' +
+        [...trips.values()]
+          .sort((a, b) => a.arrival - b.arrival)
+          .map((trip) =>
+            btn(
+              'track:' + trip.destination,
+              flag(trip.destination) +
+                '<span class="rank-name"><b>' +
+                show(trip.destination) +
+                '</b><small>' +
+                trip.total +
+                ' traveling · Arrive by day ' +
+                trip.arrival +
+                '</small></span>' +
+                icon('Route'),
+              'trip-link',
+              'View trip to ' + name(trip.destination) + ' · Day ' + trip.arrival,
+            ),
+          )
+          .join('') +
+        '</div>'
+    : '';
 }
 function matchupInfo(id) {
   const m = S.matchup(s, id);
@@ -1325,7 +1553,8 @@ function resources() {
       'Development',
       s.points,
       S.income(s),
-      'Each country normally adds one point per day. Cities, universities and trade add more. A Golden Age boosts local output by 25%. Unrest halves it.',
+      'Each country normally adds one point per day. Cities, universities and trade add more. A Golden Age boosts local output by 25%. Unrest halves it.' +
+        (s.medals.includes('University towns') ? ' University towns adds 2 per day.' : ''),
       'gold',
     ) +
       card(
@@ -1333,10 +1562,11 @@ function resources() {
         'Influence',
         s.influence + ' / ' + S.influenceCap(s),
         S.influenceIncome(s),
-        'Spend influence to add countries. Industrial districts and every five holdings raise daily income. New territory and universities increase capacity.',
+        'Spend influence to add countries. Industrial districts and every five holdings raise daily income. New territory and universities increase capacity.' +
+          (s.medals.includes('Atlas Express') ? ' Atlas Express adds 1 per day.' : ''),
         'aqua',
       ) +
-      '<p>Each country has its own supply of materials. Click a gray building to see the cost and available slots.</p>' +
+      '<p>Choose Build in a country you own to check its materials and free slots.</p>' +
       btn('command', icon('ClipboardList') + ' Where should I spend points?', 'secondary full action-tip') +
       '<div class="pair">' +
       btn('policy', icon('Landmark') + ' ' + html(policies[s.policy].name) + ' policy', 'secondary') +
@@ -1348,7 +1578,7 @@ function policy() {
   const cooling = s.policyUntil > s.day;
   modal(
     'National policy',
-    '<p>Choose one priority for your empire. ' +
+    '<p>Choose a priority. ' +
       (cooling
         ? 'You can change again on day ' + s.policyUntil + '.'
         : 'A new policy stays in force for at least 10 days.') +
@@ -1377,82 +1607,44 @@ function policy() {
   );
 }
 function objectives() {
-  const goals = S.goals(s);
-  const ordered = [...goals].sort((a, b) => Number(a.done) - Number(b.done));
-  modal(
-    'Empire goals',
-    '<div class="row between"><b>' +
-      goals.filter((g) => g.done).length +
-      ' of ' +
-      goals.length +
-      ' completed</b>' +
-      btn('standings', icon('Trophy') + ' Standings', 'secondary') +
-      '</div>' +
-      btn(
-        'citizens',
-        icon('Users') +
-          ' Citizens · ' +
-          (s.civic.best >= S.citizens.STREAK
-            ? 'Happy world medal earned'
-            : 'Keep the whole world happy for ' + S.citizens.STREAK + ' days'),
-        'secondary full',
-      ) +
-      '<p>Complete goals in any order. Rewards go straight into your reserves, up to your influence limit.</p><div class="stack">' +
-      ordered
-        .map(
-          (g) =>
-            '<div class="option"><div><div class="row between"><b>' +
-            html(g.name) +
-            '</b>' +
-            (g.done
-              ? '<span class="aqua">' + icon('CircleCheck') + ' Earned</span>'
-              : g.current + ' / ' + g.target) +
-            '</div>' +
-            '<small>' +
-            html(g.description) +
-            '</small>' +
-            progressBar(g.current, g.target) +
-            '<div class="reward row"><span class="gold">' +
-            icon('Coins') +
-            ' +' +
-            g.points +
-            ' points</span><span class="aqua">' +
-            icon('Compass') +
-            ' +' +
-            g.influence +
-            ' influence</span></div></div></div>',
-        )
-        .join('') +
-      '</div>',
-  );
+  modal('Empire goals', goalCabinet({ s, icon, btn, html, medal, progressBar }));
 }
 function training(id = owned(selected) ? selected : s.home) {
+  base(id, 'train');
+}
+function base(id, tab, focus) {
   if (!owned(id)) return;
-  openTraining({
-    s,
-    id,
-    selected,
-    name,
-    show,
-    html,
-    btn,
-    icon,
-    piece,
-    group,
-    modal,
-    dialog,
-    confirm(site, quantities, squad) {
-      if (clock.locked) return requestTime();
-      const order = S.trainBatch(s, site, quantities, squad);
-      if (!order.ok) return error(order.reason);
-      const label = order.count === 1 ? '1 unit' : order.count + ' units';
-      const assignment = order.squadName ? ' · ' + order.squadName : '';
-      accept(order, label + ' trained in ' + name(site) + assignment);
-      lossAt = null;
+  openHeadquarters(
+    {
+      s,
+      id,
+      selected,
+      name,
+      show,
+      html,
+      btn,
+      icon,
+      flag,
+      modal,
+      dialog,
+      confirm(site, quantities, squad) {
+        if (clock.locked) return requestTime();
+        const order = S.trainBatch(s, site, quantities, squad);
+        if (!order.ok) return error(order.reason);
+        const label = order.count === 1 ? '1 unit' : order.count + ' units';
+        const assignment = order.squadName ? ' · ' + order.squadName : '';
+        accept(order, label + ' trained in ' + name(site) + assignment);
+        lossAt = null;
+      },
     },
-  });
+    tab,
+    focus,
+  );
 }
 function render() {
+  inspector.clear(map);
+  travel = moving ? travelTable(s, moving, portion, S) : null;
+  trips = journeys(s, S);
   viewer?.refresh();
   const defense = s ? borders(s) : [];
   const pockets = s ? enclosures(s) : [];
@@ -1471,23 +1663,34 @@ function render() {
       'Borders only (B) · Hide state lines and city labels',
     );
   $('layers').lastElementChild.setAttribute('aria-pressed', String(prefs.bordersOnly));
-  $('overview').lastElementChild.textContent = 'World overview';
+  $('map-names').innerHTML = icon('ArrowUpDown') + (prefs.countryNames ? 'Country names' : 'Empire names');
+  $('map-names').title = prefs.countryNames
+    ? 'Show empire names across connected territory'
+    : 'Show individual country names';
+  $('nav-hint').hidden = !!s;
+  $('nav-hint').innerHTML =
+    icon(prefs.controls === 'trackpad' ? 'Pointer' : 'Mouse') +
+    (prefs.controls === 'trackpad' ? 'Two fingers to move · Pinch to zoom' : 'Drag to move · Scroll to zoom');
   map.update({
     s,
     selected,
     spot,
     moving,
     target,
-    front: moving ? S.orderTargets(s, moving) : front(),
+    front: travel?.targets ?? front(),
     defense,
     enclosures: pockets,
     layer,
     buildingFilter,
+    sky: ship,
+    trip: !moving ? trips.get(selected) : null,
+    minimalPins: layer === 'Political',
     placing,
     ...prefs,
   });
 }
 function modal(title, content) {
+  inspector.clear(map);
   citizens.stop();
   dialog.innerHTML =
     '<div class="heading"><h2>' +
@@ -1545,7 +1748,7 @@ function difficulty() {
         `<button type="button" data-act="level:${i}" aria-pressed="${level === i}">${d.name}</button>`,
     ).join('')}</div>
     <p id="rival-effect">${description}</p>
-    <small>${s ? 'Changes future turns. Existing troops and deadlines stay in place.' : 'Applies when you choose your home country.'} Math stays the same.</small>
+    <small>${s ? 'Changes future turns. Existing troops and deadlines stay in place.' : 'Applies when you choose your home country.'}${clock.enabled ? ' Math stays the same.' : ''}</small>
   </section>`;
 }
 function changeDifficulty(level) {
@@ -1562,138 +1765,21 @@ function changeDifficulty(level) {
   save();
 }
 function setting() {
-  const option = (key, label) =>
-    '<label class="setting">' +
-    label +
-    '<input data-setting="' +
-    key +
-    '" type="checkbox" ' +
-    (prefs[key] ? 'checked' : '') +
-    '></label>';
+  modal('Settings', preferences({ s, prefs, clock, btn, icon, difficulty }));
+}
+function about() {
   modal(
-    'Settings',
-    difficulty() +
-      '<label class="setting">Graphics<select data-setting="quality">' +
-      ['low', 'balanced', 'high']
-        .map(
-          (k) =>
-            '<option ' +
-            (prefs.quality === k ? 'selected' : '') +
-            ' value="' +
-            k +
-            '">' +
-            k[0].toUpperCase() +
-            k.slice(1) +
-            '</option>',
-        )
-        .join('') +
-      '</select></label>' +
-      option('motion', 'Map animation') +
-      option('music', 'Orchestral music') +
-      '<small>Meridian on the map · Contour Lines during math</small>' +
-      option('sound', 'Sound effects') +
-      line +
-      '<h3>World map</h3><p>Draw a country, split off provinces or return to the original world. Each map keeps its own campaign.</p>' +
-      btn('borders', icon('Map') + ' Edit borders', 'secondary full') +
-      line +
-      '<h3>Save & transfer</h3><p>Keep the folder in one place and return in the same Safari profile. Your backup includes the map design, current campaign, time, math journal and local parent PIN verifier. Keep it private.</p>' +
-      '<div class="pair">' +
-      btn('backup', icon('Download') + ' Download backup', 'secondary') +
-      btn('restore', icon('Upload') + ' Restore backup', 'secondary') +
-      '</div>' +
-      '<p>To bring in Decimal Dungeon math history, open Academy and choose Move learning progress.</p>' +
-      (s ? btn('new', 'Start a new world', 'secondary full') : '') +
-      line +
-      '<details><summary>About Atlas Command</summary><p>Modern world · Game connections and simulation statistics are fictional. Country profiles provide real-world figures and their sources.</p><p>Geography and shaded relief by Natural Earth. GEBCO_08 elevation via NASA. World Bank and UN statistics. Heritage sites from UNESCO. Original miniatures created in Blender. <a href="atlas-ui/licenses.txt" target="_blank" rel="noopener">Open-source credits</a>.</p></details>',
+    'About Atlas Command',
+    '<div class="about-art"></div><p>Country profiles show real-world facts and sources. The campaign, travel links and rival behavior are fictional.</p><p>Natural Earth geography and shaded relief. GEBCO_08 elevation via NASA. World Bank and UN statistics. Heritage sites from UNESCO. Original miniatures made in Blender and terrain generated with Godot.</p>' +
+      (clock.enabled
+        ? '<p>Music · Meridian on the map and Contour Lines during math. To bring in Decimal Dungeon history, open Academy and choose Move learning progress.</p>'
+        : '') +
+      '<p><a href="atlas-ui/licenses.txt" target="_blank" rel="noopener">Open-source credits</a></p>' +
+      btn('settings', icon('ArrowLeft') + ' Back to settings', 'secondary full'),
   );
 }
 function buildMenu(focus = '') {
-  if (!owned(selected)) return;
-  const { projects, slots, used } = S.constructionInfo(s, selected);
-  const entries = Object.entries(S.BUILDINGS);
-  const present = s.countries[selected].built;
-  const priority = (k) =>
-    k === focus ? 0 : projects.some((p) => p.key === k) ? 1 : present.includes(k) ? 3 : 2;
-  const options = entries
-    .sort(([a], [b]) => priority(a) - priority(b))
-    .map(([k, b]) => {
-      const check = S.canBuild(s, selected, k);
-      const job = projects.find((p) => p.key === k);
-      const built = present.includes(k);
-      const label = b.cost + ' points · ' + b.materials + ' materials';
-      const subtitle = job
-        ? job.days + (job.days === 1 ? ' day left' : ' days left')
-        : built
-          ? 'Complete'
-          : label;
-      const action = job
-        ? btn('cancelBuild:' + k, 'Cancel & refund', 'secondary', 'Cancel ' + b.name + ' and refund ' + label)
-        : built
-          ? hasDistrict(selected)
-            ? btn('facility:' + selected + ',' + k, icon('Focus') + ' Visit', 'secondary', 'Visit ' + b.name)
-            : ''
-          : check.ok
-            ? btn(
-                'buy:' + k,
-                icon('Hammer') + ' Build · ' + check.days + 'd',
-                'primary',
-                'Build ' + b.name + ' for ' + label,
-              )
-            : '<small class="gold">' + html(check.reason) + '</small>';
-      return (
-        '<article class="build-card' +
-        (k === focus ? ' chosen' : '') +
-        '"><div class="row">' +
-        facilityIcon(k) +
-        '<div><b>' +
-        html(b.name) +
-        '</b><small class="' +
-        (built ? 'aqua' : 'gold') +
-        '">' +
-        subtitle +
-        '</small></div></div>' +
-        '<small>' +
-        html(b.description) +
-        (k === 'harbor' && S.harborExtras(selected).length
-          ? ' New routes to ' + S.harborExtras(selected).map(show).join(', ') + '.'
-          : '') +
-        '</small>' +
-        action +
-        '</article>'
-      );
-    })
-    .join('');
-  modal(
-    'Build in ' + name(selected),
-    '<section class="construction"><div class="row between"><b class="gold">' +
-      icon('Coins') +
-      ' ' +
-      s.points +
-      ' points · +' +
-      S.income(s) +
-      '/day</b>' +
-      btn('train', icon('Shield') + ' Train groups', 'secondary') +
-      '</div>' +
-      buildingMeter(s, selected) +
-      '<small>' +
-      (used >= slots
-        ? 'All building slots are in use. Infantry training needs only points.'
-        : 'Start several projects at once. Each uses one slot. Larger countries have more slots.') +
-      '</small>' +
-      '<div class="build-options">' +
-      options +
-      '</div>' +
-      btn(
-        'festival:' + selected,
-        icon('Sparkles') +
-          ' ' +
-          (s.countries[selected].rebels
-            ? 'Reclaim country'
-            : 'Entertainment · ' + S.citizens.venues[s.countries[selected].venue].name),
-        'secondary full',
-      ) +
-      '</section>',
-  );
+  base(selected, 'build', focus);
 }
 function reviewPact(id, ids = null) {
   const key = S.relation(s, id);
@@ -1773,89 +1859,90 @@ function agreements() {
 function news() {
   modal(
     'World news',
-    s.warnings
-      .map((w) => {
-        const rival = s.factions[w.owner],
-          id = s.owners.indexOf(w.owner);
-        return (
-          '<div class="option"><div><strong>' +
-          html(rival.name) +
-          ' challenges ' +
-          show(w.target) +
-          '</strong><p>Send a group here or make peace by day ' +
-          w.due +
-          '. A ' +
-          group[S.matchup(s, id).counter] +
-          ' match earns up to 10 extra influence.</p>' +
-          btn('locate:' + w.target, 'Go there', 'secondary') +
-          ' ' +
-          btn('defend:' + w.target, 'Defend here', 'secondary') +
-          btn('command', 'Review borders', 'secondary') +
-          ' ' +
-          btn('talk:' + id, 'Agreements', 'secondary') +
-          '</div></div>'
-        );
-      })
-      .join('') +
-      s.news
-        .map((a) =>
-          btn(
-            'locate:' + a.country,
-            flag(a.country) + '<div><small>Day ' + a.day + '</small><br>' + html(a.text) + '</div>',
-            'listbtn',
-          ),
-        )
-        .join(''),
-  );
-}
-function standings() {
-  const sizes = s.factions.map((f) => s.units.filter((u) => !u.transit && u.owner === f.id).length);
-  modal(
-    'Standings',
-    difficulty() +
-      '<p>' +
-      (s.winner === null
-        ? 'First to 25 countries wins the race. You can keep playing afterward.'
-        : html(s.factions[s.winner].name) + ' won the race! You can still unite the world.') +
-      '</p>' +
-      s.factions
-        .slice()
-        .sort((a, b) => S.total(s, b.id) - S.total(s, a.id))
-        .map((f) => {
-          const id = s.owners.indexOf(f.id);
-          return btn(
-            'locate:' + (s.owners[f.home] === f.id ? f.home : id),
-            '<span class="swatch" style="background:' +
-              f.color +
-              '"></span>' +
-              flag(f.home) +
-              '<div><b>' +
-              html(f.name) +
-              '</b><small>' +
-              html(f.personality) +
-              (id >= 0 && f.id ? ' · ' + group[S.matchup(s, id).focus] + ' focus' : '') +
-              '</small></div><strong class="end">' +
-              sizes[f.id] +
-              (sizes[f.id] === 1 ? ' unit' : ' units') +
-              '<br><small>' +
-              S.total(s, f.id) +
-              (S.total(s, f.id) === 1 ? ' country' : ' countries') +
-              '</small>' +
-              '</strong>',
-            'listbtn',
-            '',
-            id < 0,
+    '<section class="desk reports"><div class="dispatch"><div class="row between"><h3>' +
+      icon('Newspaper') +
+      ' Day ' +
+      s.day +
+      '</h3>' +
+      btn('command', icon('ShieldCheck') + ' Review borders', 'secondary') +
+      '</div><div class="dispatch-log" tabindex="0" aria-label="Latest reports">' +
+      s.warnings
+        .map((warning) => {
+          const rival = s.factions[warning.owner],
+            id = s.owners.indexOf(warning.owner);
+          return (
+            '<div class="option"><div><strong>' +
+            html(rival.name) +
+            ' challenges ' +
+            show(warning.target) +
+            '</strong><p>Send a group here or make peace by day ' +
+            warning.due +
+            '. A ' +
+            group[S.matchup(s, id).counter] +
+            ' match earns up to 10 extra influence.</p>' +
+            btn('locate:' + warning.target, 'Go there', 'secondary') +
+            ' ' +
+            btn('defend:' + warning.target, 'Defend here', 'secondary') +
+            ' ' +
+            btn('talk:' + id, 'Agreements', 'secondary') +
+            '</div></div>'
           );
         })
         .join('') +
-      line +
-      btn('goals', icon('Target') + ' View goals and rewards', 'secondary full') +
-      line +
-      '<h3>Medals</h3><p>' +
-      (s.medals.map((m) => icon('Medal') + ' ' + html(m)).join(' · ') ||
-        'Complete a project or expand to earn a medal.') +
-      '</p>',
+      tripLog() +
+      s.news
+        .map((item) =>
+          btn(
+            'locate:' + item.country,
+            flag(item.country) + '<div><small>Day ' + item.day + '</small><br>' + html(item.text) + '</div>',
+            'listbtn',
+          ),
+        )
+        .join('') +
+      '</div></div><div class="replays"><h3>' +
+      icon('Swords') +
+      ' Practice battles</h3><div class="film-posters">' +
+      exercises
+        .map(([title], index) =>
+          btn(
+            'drill:' + index,
+            '<img src="atlas-ui/drill-' + index + '.webp" alt=""><b>' + icon('CirclePlay') + title + '</b>',
+            'film-poster',
+            title + ' · Free practice battle',
+          ),
+        )
+        .join('') +
+      '</div><div class="replay-link"><h3>' +
+      icon('History') +
+      ' Battle replays</h3>' +
+      btn('recap:news', icon('Globe2') + ' Time-lapse', 'secondary') +
+      '</div>' +
+      (historyLog.length
+        ? '<div class="film-list" tabindex="0" aria-label="Recent replays">' +
+          historyLog
+            .map((record, index) =>
+              btn(
+                'replay:' + index,
+                flag(record.country) +
+                  '<span><b>' +
+                  show(record.country) +
+                  '</b><small>Day ' +
+                  record.day +
+                  ' · ' +
+                  resultText(record) +
+                  '</small></span>' +
+                  icon('CirclePlay'),
+                'film-entry',
+              ),
+            )
+            .join('') +
+          '</div>'
+        : '<small>Your last 12 battles and arrivals will appear here. Practice battles are free.</small>') +
+      '</div></section>',
   );
+}
+function standings() {
+  modal('Standings', rankings({ s, icon, btn, html, flag, group, difficulty }));
 }
 function generalEdit() {
   const f = s.factions[0],
@@ -1883,6 +1970,12 @@ function resume() {
   clearSelection();
   placing = false;
 }
+function showScene(record) {
+  if (!record || !prefs.motion || viewer || clock.locked) return false;
+  return (
+    prefs.cinema === 'all' || (prefs.cinema === 'battles' && (record.kind !== 'attack' || record.owner > 0))
+  );
+}
 function advance() {
   const previousUnits = s.units
     .filter((u) => !u.owner && !u.transit)
@@ -1895,8 +1988,17 @@ function advance() {
     previous = s.victory,
     before = S.income(s),
     medals = s.medals.length;
+  const priorProject = s.ambition;
   const priorMood = citizens.summary(s);
-  const { battles, defections } = S.tick(s);
+  const scenes = [];
+  const { battles, defections } = S.tick(s, 1, (e) => scenes.push(entry(e)));
+  recordMap(mapLog, s);
+  refuel(s, ship);
+  const playable = scenes.filter(showScene);
+  const scene = playable.find((r) => !r.won) ?? playable.find((r) => r.them.some(Boolean)) ?? playable[0];
+  const playing = !!scene;
+  if (scenes.length) historyLog = [...scenes, ...historyLog].slice(0, MAX_SCENES);
+  let caption = '';
   const mood = citizens.summary(s);
   const surrenders = homeAttacks.filter(owned).map((id) => s.factions[owners[id]].name);
   const setback = battles.find((b) => b.repelled);
@@ -1922,20 +2024,27 @@ function advance() {
           ' at ' +
           name(s.home),
       );
-    celebrate(
-      added,
-      S.total(s) === N.length
-        ? 'World united'
-        : !previous && s.victory
-          ? 'World power · 25 countries'
-          : surrenders.length
-            ? 'Empire surrendered'
-            : added.every((id) => !arrivals.has(id))
-              ? 'Peaceful expansion'
-              : 'New territory',
-      S.income(s) - before,
-      gains,
-    );
+    if (playing)
+      caption = [
+        ...(added.length > 1 ? [added.length + ' countries joined'] : []),
+        ...gains,
+        '+' + (S.income(s) - before) + ' development per day',
+      ].join(' · ');
+    else
+      celebrate(
+        added,
+        S.total(s) === N.length
+          ? 'World united'
+          : !previous && s.victory
+            ? 'World power · 25 countries'
+            : surrenders.length
+              ? 'Empire surrendered'
+              : added.every((id) => !arrivals.has(id))
+                ? 'Peaceful expansion'
+                : 'New territory',
+        S.income(s) - before,
+        gains,
+      );
   }
   if (waitForInfluence && moving && target != null) {
     const plan = S.previewOrder(s, moving, target);
@@ -2025,6 +2134,17 @@ function advance() {
       true,
       'citizens',
     );
+  } else if (!s.warnings.length && priorProject && !s.ambition) {
+    const project = S.greatProjects(s).find((p) => p.key === priorProject);
+    advisory(
+      project.name + ' complete!',
+      project.prize + ' · ' + project.bonus + '. See your reward.',
+      false,
+      'great',
+    );
+    sound(880);
+  } else if (!s.warnings.length && !priorReserves && s.reserves) {
+    advisory('Great Projects unlocked!', 'Choose a passenger train or a star observatory.', false, 'great');
   } else if (s.civic.days === S.citizens.STREAK && s.medals.length > medals) {
     advisory(
       'Happy world medal earned!',
@@ -2038,6 +2158,8 @@ function advance() {
   render();
   if (focused)
     document.querySelector('[data-act="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true });
+  if (added.length && prefs.motion) map.celebrate(added);
+  if (playing) cinema.play(scene, true, scene.kind === 'attack' && scene.won ? caption : '');
 }
 function accept(r, msg, advances = true) {
   if (!r.ok) {
@@ -2056,6 +2178,7 @@ function accept(r, msg, advances = true) {
   return true;
 }
 function requestTime() {
+  if (!clock.enabled) return;
   if (!clock.locked) {
     modal(
       'Play time',
@@ -2135,18 +2258,23 @@ $('import').onchange = async (e) => {
       'Restore backup?',
       '<p>Replace the campaign on the ' +
         (terrain.design.length ? 'custom' : 'original') +
-        ' map and your learning record with this backup? It includes ' +
-        obj.learning.history.length +
-        ' completed problems.</p>' +
+        ' map and your saved progress with this backup?' +
+        (clock.enabled ? ' It includes ' + obj.learning.history.length + ' completed problems.' : '') +
+        '</p>' +
         btn('confirmImport', 'Restore this backup', 'primary full'),
     );
   } catch {
-    error('Choose a valid Atlas Command backup. To import just Decimal Dungeon math, use Academy.');
+    error(
+      'Choose a valid Atlas Command backup.' +
+        (clock.enabled ? ' To import just Decimal Dungeon math, use Academy.' : ''),
+    );
   }
 };
 const playActions = new Set([
   'venue',
   'playFestival',
+  'replay',
+  'drill',
   'autoFestival',
   'fightRebels',
   'lead',
@@ -2163,6 +2291,7 @@ const playActions = new Set([
   'agree',
   'end',
   'setPolicy',
+  'ambition',
 ]);
 const navKeys = ['globe', 'plus', 'minus', 'tilt', 'left', 'right', 'world', 'north'];
 function action(raw) {
@@ -2196,6 +2325,12 @@ function action(raw) {
       citizens.stop();
       dialog.close();
       return;
+    case 'empire':
+      if (!s) return;
+      collapsed = true;
+      render();
+      map.frameEmpire();
+      return;
     case 'focus':
       if (spot) focusPlace(spot);
       else map.focus(selected);
@@ -2220,11 +2355,20 @@ function action(raw) {
     case 'expand':
       collapsed = false;
       break;
+    case 'track': {
+      const trip = trips.get(i);
+      if (!trip) return;
+      if (dialog.open) dialog.close();
+      if (moving) clearSelection();
+      pick(i);
+      map.frameRoute(remainingPaths(trip), i);
+      return;
+    }
     case 'pick':
       pick(i, 'same');
       return;
     case 'locate':
-      dialog.close();
+      if (dialog.open) dialog.close();
       pick(i, 'normal');
       return;
     case 'profile':
@@ -2251,10 +2395,14 @@ function action(raw) {
       spot = null;
       if (layer === 'Regions') layer = 'Political';
       s = S.create(selected, crypto.getRandomValues(new Uint32Array(1))[0]);
+      ship = readySky(s);
+      mapLog = recoverMaps(s);
       if (prefs.difficulty != null) S.setDifficulty(s, prefs.difficulty);
       paused = false;
       part = 0;
-      toast('Choose Move troops, then click a neighboring country to attack.');
+      $('panel').scrollTop = 0;
+      map.focus(selected);
+      toast('Choose a neighbor to plan your first move.');
       break;
     case 'borders':
       if (dialog.open) dialog.close();
@@ -2264,6 +2412,9 @@ function action(raw) {
       }
       B.open({
         selected,
+        navigation: bindNavigation,
+        controls: prefs.controls,
+        math: clock.enabled,
         save: () => {
           save();
           if (!$('save-error').hidden)
@@ -2275,7 +2426,8 @@ function action(raw) {
       requestTime();
       return;
     case 'guide':
-      modal('How to play', guide());
+      modal('How to play', guide({ math: clock.enabled, s, page: val, btn, icon }));
+      if (val) dialog.querySelector('.current-topic')?.focus({ preventScroll: true });
       return;
     case 'explore':
       explore();
@@ -2296,6 +2448,7 @@ function action(raw) {
       return;
     case 'practice':
     case 'academy':
+      if (!clock.enabled) return;
       (a === 'practice' ? L.practice : L.open)({
         onClose: () => {
           save();
@@ -2308,6 +2461,9 @@ function action(raw) {
     case 'music':
       prefs.music = !prefs.music;
       musicPlay();
+      break;
+    case 'names':
+      prefs.countryNames = !prefs.countryNames;
       break;
     case 'bordersOnly':
       prefs.bordersOnly = !prefs.bordersOnly;
@@ -2359,7 +2515,23 @@ function action(raw) {
       paused = false;
       break;
     case 'front':
-      modal('Available countries', countryList(front()));
+    case 'partners':
+    case 'treaties':
+      directory({
+        s,
+        diplomacy: a !== 'front',
+        signedFirst: a === 'treaties',
+        nations: N,
+        icon,
+        btn,
+        html,
+        flag,
+        name,
+        cap,
+        clean,
+        dialog,
+        modal,
+      });
       return;
     case 'wait':
       paused = false;
@@ -2397,13 +2569,25 @@ function action(raw) {
     case 'sendOrder':
       dispatch(moving, target);
       return;
+    case 'share':
+      applyPortion(i);
+      waitForInfluence = false;
+      break;
     case 'untarget':
       target = null;
+      applyPortion(portion?.percent);
       waitForInfluence = false;
       break;
     case 'selectAll':
-      selectUnits(S.readyUnits(s), target);
+      {
+        const ready = S.readyUnits(s);
+        selectUnits(ready, target, { basis: ready, percent: 100 });
+      }
       return;
+    case 'moveHere':
+      units(null, null, selected);
+      return;
+    case 'quick':
     case 'direct':
       units(selected);
       return;
@@ -2415,11 +2599,17 @@ function action(raw) {
       buildMenu();
       return;
     case 'buy':
-      accept(S.build(s, selected, val), S.BUILDINGS[val].name + ' started in ' + name(selected) + '.');
+    case 'cancelBuild': {
+      const site = Number(dialog.querySelector('#train-site')?.value ?? selected);
+      if (
+        (a === 'buy'
+          ? accept(S.build(s, site, val), S.BUILDINGS[val].name + ' started in ' + name(site) + '.')
+          : accept(S.cancelBuild(s, site, val), 'Points and materials refunded up to local capacity.')) &&
+        site !== selected
+      )
+        pick(site, 'normal');
       return;
-    case 'cancelBuild':
-      accept(S.cancelBuild(s, selected, val), 'Points and materials refunded up to local capacity.');
-      return;
+    }
     case 'pact':
       agreements();
       return;
@@ -2440,14 +2630,6 @@ function action(raw) {
     case 'end':
       accept(S.cancelPact(s, selected), 'Agreement ended.');
       return;
-    case 'treaties': {
-      const ids = N.filter((n) => S.relation(s, n.id)).map((n) => n.id);
-      modal(
-        'Agreements',
-        ids.length ? countryList(ids, 'talk') : '<p>Select a foreign country to arrange an agreement.</p>',
-      );
-      return;
-    }
     case 'talk':
       pick(i, 'normal');
       agreements();
@@ -2471,8 +2653,49 @@ function action(raw) {
     case 'setPolicy':
       accept(S.setPolicy(s, val), S.POLICIES[val].name + ' policy active.');
       return;
+    case 'projectSite': {
+      const [id, kind] = val.split(',');
+      if (!owned(+id)) return;
+      clearSelection();
+      pick(+id, 'normal');
+      base(+id, 'build', kind);
+      return;
+    }
+    case 'landmark': {
+      const project = S.greatProjects(s).find((p) => p.key === val);
+      if (!project?.done || !project.connected) return;
+      dialog.close();
+      clearSelection();
+      layer = 'Political';
+      prefs.bordersOnly = false;
+      paused = true;
+      pick(project.plan[1].id);
+      map.landmark(project);
+      toast(
+        val === 'rail' && prefs.motion
+          ? 'Move the map to end the ride'
+          : project.name + ' · ' + project.bonus,
+      );
+      return;
+    }
+    case 'ambition': {
+      const result = S.chooseProject(s, val);
+      if (!result.ok) return error(result.reason);
+      save();
+      render();
+      sound(result.earned ? 880 : 660);
+      action('great');
+      return;
+    }
+    case 'great':
+      clearAdvisory();
+      modal('Great Projects', greatProjects({ s, icon, btn, show, flag, progressBar }));
+      return;
     case 'goals':
       objectives();
+      return;
+    case 'destinations':
+      units(null);
       return;
     case 'units':
       clearAdvisory();
@@ -2507,6 +2730,46 @@ function action(raw) {
     case 'cancelPlace':
       placing = false;
       break;
+    case 'skyship':
+      if (!s || !ship) return;
+      if (clock.locked) return requestTime();
+      skyport({
+        s,
+        ship,
+        selected,
+        cinema,
+        icon,
+        flag,
+        show,
+        html,
+        modal,
+        dialog,
+        save,
+        sound,
+        refresh: render,
+        math: clock.enabled,
+        animate: prefs.motion,
+        unlocked: () => (clock.locked ? (requestTime(), false) : true),
+      });
+      return;
+    case 'drill':
+      cinema.drill(selected, null, i || 0);
+      return;
+    case 'replay':
+      cinema.play(historyLog[i]);
+      return;
+    case 'recap':
+      if (s)
+        showRecap({
+          s,
+          log: mapLog,
+          modal,
+          dialog,
+          icon,
+          btn,
+          from: val === 'standings' ? 'standings' : 'news',
+        });
+      return;
     case 'news':
       news();
       return;
@@ -2515,6 +2778,9 @@ function action(raw) {
       return;
     case 'income':
       resources();
+      return;
+    case 'about':
+      about();
       return;
     case 'settings':
       setting();
@@ -2568,7 +2834,9 @@ function action(raw) {
     case 'new':
       modal(
         'Start a new world?',
-        '<p>Your current strategy campaign will be replaced. You keep your math history, parent settings and mastery. Download a backup first to keep your empire.</p><div class="stack">' +
+        '<p>Your current strategy campaign will be replaced. ' +
+          (clock.enabled ? 'You keep your math history, parent settings and mastery. ' : '') +
+          'Download a backup first to keep your empire.</p><div class="stack">' +
           btn('backup', 'Download backup', 'secondary') +
           btn('reset', 'Replace my world', 'primary') +
           '</div>',
@@ -2580,6 +2848,9 @@ function action(raw) {
       spot = null;
       s = null;
       campaign = uid();
+      historyLog = [];
+      mapLog = [];
+      ship = null;
       clearSelection();
       paused = false;
       placing = false;
@@ -2610,7 +2881,7 @@ dialog.addEventListener('input', (e) => {
 dialog.addEventListener('change', (e) => {
   const k = e.target.dataset.setting;
   if (!k) return;
-  prefs[k] = k === 'quality' ? e.target.value : e.target.checked;
+  prefs[k] = ['quality', 'controls', 'cinema'].includes(k) ? e.target.value : e.target.checked;
   musicPlay();
   render();
   save();
@@ -2713,6 +2984,14 @@ document.addEventListener('keydown', (e) => {
     action('bordersOnly');
     return;
   }
+  if (s && k.toLowerCase() === 'e' && !e.repeat) {
+    action('empire');
+    return;
+  }
+  if (s && k.toLowerCase() === 'f' && !e.repeat) {
+    action('skyship');
+    return;
+  }
   if (s && k.toLowerCase() === 'h' && !e.repeat) {
     action('citizens');
     return;
@@ -2799,10 +3078,7 @@ function frame(now) {
         advance();
       }
     }
-    if (
-      !viewer &&
-      (now - drawn >= 1000 / (prefs.quality === 'low' ? 24 : 60) - 0.8 || map.dirty || map.changed)
-    ) {
+    if (!viewer && map.needsFrame(now, drawn)) {
       drawn = now;
       try {
         map.render(elapsed / 1000, part);

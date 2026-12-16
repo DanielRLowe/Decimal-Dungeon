@@ -1,3 +1,4 @@
+import { bindNavigation } from './navigation.mjs';
 import * as T from 'three';
 
 import { facilityIcon } from './facilities.js';
@@ -238,7 +239,20 @@ const knoxSights = [
 ];
 const feature = (p) => (p.path ??= makePath(p.rings || [p.line]));
 const lightRoof = '#dfcfb3';
-export function openCity({ code, db, game, country, icon, btn, sq, html, quality, allow3D, onClose }) {
+export function openCity({
+  code,
+  db,
+  game,
+  country,
+  icon,
+  btn,
+  sq,
+  html,
+  quality,
+  controls,
+  allow3D,
+  onClose,
+}) {
   const knox = code === 'KNOX',
     city = cityData(db);
   const name = knox ? 'Knoxville' : db.name;
@@ -269,7 +283,7 @@ export function openCity({ code, db, game, country, icon, btn, sq, html, quality
  <div class="city-command"></div>
  ${btn('exit', icon('ArrowLeft') + ' World map', 'secondary')}</header>
  <section id="city-view">
- <canvas></canvas><canvas></canvas><canvas tabindex="0" aria-label="${html(name)}. Drag to pan. Hold Shift and drag to rotate or tilt. Scroll to zoom."></canvas>
+ <canvas></canvas><canvas></canvas><canvas tabindex="0" aria-label="${html(name)}. Drag to pan. Hold Shift and drag to rotate or tilt. Pinch or use the zoom buttons."></canvas>
  <aside class="glass">${sq('in', 'Plus', 'Zoom in') + sq('out', 'Minus', 'Zoom out') + sq('flat', 'Map', 'Toggle overhead view') + sq('rotate', 'RotateCw', 'Turn map') + sq('home', 'Focus', 'Downtown') + sq('all', 'Maximize2', 'Full map of ' + name)}</aside>
  <div class="city-feature glass"><strong>${html(name)}</strong><small></small></div>
  <div class="city-project-panel glass" hidden></div><div class="city-project-status glass" hidden></div>
@@ -638,19 +652,25 @@ export function openCity({ code, db, game, country, icon, btn, sq, html, quality
     const r = labels.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
-  labels.onwheel = (e) => {
-    e.preventDefault();
-    zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0025)), ...pos(e));
-  };
-  let scale = 1;
-  labels.addEventListener('gesturestart', (e) => {
-    e.preventDefault();
-    scale = 1;
-  });
-  labels.addEventListener('gesturechange', (e) => {
-    e.preventDefault();
-    zoom(e.scale / scale, ...pos(e));
-    scale = e.scale;
+  bindNavigation(labels, {
+    mode: () => controls,
+    start: () => {
+      if (drag) drag.moved = true;
+    },
+    zoom,
+    pan(dx, dy) {
+      [v.x, v.y] = unproject(v.w / 2 + dx, v.h / 2 + dy);
+      update();
+    },
+    turn(angle, tilt, x, y) {
+      const p = unproject(x, y);
+      v.az += angle;
+      if (engine) v.tilt = clamp(v.tilt + tilt, 0, 1.05);
+      const q = unproject(x, y);
+      v.x += p[0] - q[0];
+      v.y += p[1] - q[1];
+      update();
+    },
   });
   labels.oncontextmenu = (e) => e.preventDefault();
   labels.onpointerdown = (e) => {

@@ -1,0 +1,10 @@
+; Atlas Command offline scenery baker. Open the game from index.html.
+config_version=5
+
+[application]
+config/name="Atlas Landscapes"
+config/features=PackedStringArray("4.4")
+run/disable_stdout=false
+
+[debug]
+file_logging/enable_file_logging=false

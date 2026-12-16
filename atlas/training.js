@@ -17,90 +17,83 @@ export function trainingMax(s, id, type, quantities) {
   return Math.max(0, Math.min(slots, Math.floor(points / S.TROOPS[type].cost)));
 }
 
-export function openTraining({
-  s,
-  id,
-  selected,
-  name,
-  show,
-  html,
-  btn,
-  icon,
-  piece,
-  group,
-  modal,
-  dialog,
-  confirm,
-}) {
+export function trainingPanel(
+  { s, id, selected, body, show, html, icon, miniature, labels, confirm },
+  draft,
+  unlock,
+) {
   const recommended = s.owners[selected] === 0 ? null : S.matchup(s, selected).counter;
   const milestone = S.goals(s).find((goal) => goal.name === 'New recruits' && !goal.done);
-  const sites = DungeonCampaign.NATIONS.filter((n) => s.owners[n.id] === 0)
-    .sort((a, b) => name(a.id).localeCompare(name(b.id)))
-    .map((n) => `<option value="${n.id}" ${n.id === id ? 'selected' : ''}>${show(n.id)}</option>`)
-    .join('');
+  const c = s.countries[id],
+    rate = S.citizens.rate(c);
+  const mood =
+    rate === 1 ? 'Ready right away' : rate > 1 ? 'Golden Age · 25% more per point' : 'Unrest · Double cost';
   const groups = s.squads
-    .map((g) => `<option value="${g.id}">${html(g.name)}${g.guard ? ' · On guard' : ''}</option>`)
+    .map((g) => `<option value="${g.id}">${html(g.name)}${g.guard ? ' · Guarding' : ''}</option>`)
     .join('');
   const ready = Object.fromEntries(types.map((k) => [k, 0]));
-  for (const u of s.units) if (!u.owner && !u.transit && !u.move) ready[u.type]++;
-
+  for (const u of s.units) if (!u.owner && !u.transit && !u.move && u.country === id) ready[u.type]++;
+  const el = (selector) => body.querySelector(selector);
+  const input = (type) => el('#train-' + type);
+  const step = (type, key, text, action) =>
+    `<button type="button" class="secondary" data-train="${key}:${type}" aria-label="${action} · ${S.TROOPS[type].name}">${text}</button>`;
   function card(type) {
     const t = S.TROOPS[type];
-    const weak = types.find((k) => S.TROOPS[k].beats === type);
-    const step = (key, text, action) =>
-      `<button type="button" class="secondary" data-train="${key}:${type}" aria-label="${action} · ${t.name}">${text}</button>`;
-    return `<div class="train-row" data-type="${type}">
-      ${piece(type)}
-      <div class="train-kind">
-        <b>${t.name}</b> <small>· ${ready[type]} ready</small>
-        <small>Bonus vs ${group[t.beats]} · Weak vs ${group[weak]}</small>
-        ${recommended === type ? '<small class="gold">Bonus in ' + show(selected) + '</small>' : ''}
+    const available = S.canTrain(s, id, type);
+    const requirement = t.requires && !c.built.includes(t.requires);
+    const active = requirement && S.projects(c).find((p) => p.key === t.requires);
+    const controls = requirement
+      ? `<button class="secondary unlock" data-unlock="${t.requires}" type="button">
+        ${icon(active ? 'Timer' : 'LockKeyhole')} ${active ? labels[t.requires] + ' · ' + active.days + 'd left' : 'View ' + labels[t.requires]} ${icon('ChevronRight')}
+      </button>`
+      : !available.ok
+        ? `<small class="train-short">${html(available.reason)}</small>`
+        : '';
+    return `<div class="base-card train-row ${!available.ok ? 'locked' : ''}" data-type="${type}">
+      <div class="train-art">${miniature(type)}
+        <div><b>${t.name}</b>
+        <span class="gold">${icon('Coins')} ${+(t.cost / rate).toFixed(1)} each</span>
+        <small class="${recommended === type ? 'aqua' : ''}">${recommended === type ? 'Bonus in ' + show(selected) : 'Strong vs ' + S.TROOPS[t.beats].name.toLowerCase()}</small>
+        <small>${ready[type]} ready here</small></div>
       </div>
-      <div class="train-price">${icon('Coins')} ${t.cost}<small>each</small></div>
-      <small class="train-requirement"></small>
-      <div class="train-step">
-        ${step('minus', icon('Minus'), 'Remove one')}
-        <input id="train-${type}" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="0" aria-label="${t.name} quantity">
-        ${step('plus', icon('Plus'), 'Add one')}
-        ${step('five', '+5', 'Add five')}
-        ${step('max', 'Max', 'Maximum')}
+      ${controls}
+      <div class="train-step" ${!available.ok ? 'hidden' : ''}>
+        ${step(type, 'minus', icon('Minus'), 'Remove one')}
+        <input id="train-${type}" type="text" inputmode="numeric" autocomplete="off" maxlength="6" value="${html(draft[type] ?? '0')}" aria-label="${t.name} quantity" ${!available.ok ? 'disabled' : ''}>
+        ${step(type, 'plus', icon('Plus'), 'Add one')}
+        ${step(type, 'five', '+5', 'Add five')}
+        ${step(type, 'max', 'Max', 'Maximum')}
       </div>
     </div>`;
   }
-  modal(
-    'Train troops',
-    `
-    <section class="training">
-      <div class="train-fields">
-        <label>Training location<select id="train-site">${sites}</select></label>
-        <label>Assign to<select id="train-group">
-          <option value="">No group</option><option value="new"></option>${groups}
-        </select></label>
+  body.innerHTML = `
+    <section class="base-picks">
+      <div class="base-instruction"><h3>How many?</h3><span>${mood}</span></div>
+      <div class="base-grid training">${types.map(card).join('')}</div>
+    </section>
+    <section class="base-detail">
+      <div class="base-info">
+        <div class="eyebrow">Your order</div>
+        <h2 id="train-size"></h2>
+        <div id="train-breakdown"></div>
+        <label for="train-group">Assign to
+          <select id="train-group">
+            <option value="">No group</option>
+            <option value="new">New group · ${html(S.trainingName(s, id))}</option>
+            ${groups}
+          </select>
+        </label>
       </div>
-      <div class="train-budget">
-        <b>${icon('Coins')} ${s.points.toLocaleString()} points available</b>
-        <small>Max uses your remaining budget · Up to ${S.TRAIN_LIMIT} per order</small>
-      </div>
-      <small id="train-mood"></small>
-      <div class="train-kinds">${types.map(card).join('')}</div>
-      <div class="train-checkout">
+      <div class="base-finish">
         <div aria-live="polite" aria-atomic="true">
           <b id="train-cost"></b>
           <small id="train-note"></small>
         </div>
-        <button type="button" id="train-confirm" class="primary" disabled>Train troops</button>
+        <button type="button" id="train-confirm" class="primary full" disabled>Train troops</button>
       </div>
-      <div class="row between">
-        ${btn('units', icon('Shield') + ' All units', 'textlink')}
-        ${btn('facilities:' + id, icon('Hammer') + ' Build here', 'textlink')}
-      </div>
-    </section>`,
-  );
-  const root = dialog.querySelector('.training');
-  const el = (selector) => root.querySelector(selector);
-  const input = (type) => el('#train-' + type);
-  const site = el('#train-site');
+    </section>`;
   const assign = el('#train-group');
+  assign.value = draft.group || '';
   const submit = el('#train-confirm');
   const squad = () => (assign.value === 'new' ? 'new' : assign.value ? Number(assign.value) : null);
   const quantities = () =>
@@ -110,74 +103,60 @@ export function openTraining({
         return [type, /^\d*$/.test(value) ? Number(value) : NaN];
       }),
     );
-
   function refresh() {
     const counts = quantities();
     const plan = S.previewTraining(s, id, counts, squad());
-    let cost = 0;
+    draft.group = assign.value;
+    let cost = 0,
+      count = 0;
+    const lines = [];
     for (const type of types) {
-      const count = counts[type];
+      const n = counts[type];
       const row = el('[data-type="' + type + '"]');
       const max = trainingMax(s, id, type, counts);
       const control = (key) => row.querySelector('[data-train="' + key + ':' + type + '"]');
-      control('minus').disabled = !count;
-      control('plus').disabled = !(count < max);
-      control('five').disabled = !(count + 5 <= max);
-      control('max').disabled = max === count || !max;
+      draft[type] = input(type).value;
+      control('minus').disabled = !n;
+      control('plus').disabled = !(n < max);
+      control('five').disabled = !(n + 5 <= max);
+      control('max').disabled = max === n || !max;
       control('max').title = 'Set to ' + units(max);
-      row.classList.toggle('training-selected', count > 0);
-      cost += count * S.TROOPS[type].cost;
+      row.classList.toggle('training-selected', n > 0);
+      const subtotal = n * S.TROOPS[type].cost;
+      if (n)
+        lines.push(
+          `<div><span>${n} × ${S.TROOPS[type].name}</span><b>${+(subtotal / rate).toFixed(1)}</b></div>`,
+        );
+      cost += subtotal;
+      count += n;
     }
     cost = S.citizens.price(s, id, cost);
     const reward =
       plan.ok && milestone && milestone.current + plan.count >= milestone.target ? milestone.points : 0;
     const left = s.points - cost + reward;
+    el('#train-size').textContent = Number.isFinite(count) ? units(count) : 'Check quantities';
+    el('#train-breakdown').innerHTML =
+      lines.join('') || '<p>Tap <b>+</b> to add a unit. Mix any types you like.</p>';
     el('#train-cost').textContent = Number.isFinite(cost)
-      ? 'Total ' +
-        cost.toLocaleString() +
-        ' points' +
-        (left >= 0 ? ' · ' + left.toLocaleString() + ' left' : '') +
-        (reward ? ' after +' + reward + ' reward' : '')
-      : 'Check quantities';
+      ? cost.toLocaleString() + ' points' + (left >= 0 ? ' · ' + left.toLocaleString() + ' left' : '')
+      : '';
     const note = el('#train-note');
     note.classList.toggle('danger', !plan.ok && cost !== 0);
-    note.textContent = !plan.ok
-      ? plan.reason
-      : s.squads.find((g) => g.id === squad())?.guard
-        ? 'New units join guard duty on the next game day.'
-        : 'Ready in ' + name(id) + ' as soon as you confirm.';
+    note.textContent =
+      !plan.ok && cost !== 0
+        ? plan.reason
+        : reward
+          ? 'Includes a +' + reward + ' point goal reward!'
+          : s.squads.find((g) => g.id === squad())?.guard
+            ? 'Guard duty starts next game day.'
+            : rate > 1
+              ? 'Only the total rounds up.'
+              : count
+                ? 'Ready as soon as you confirm.'
+                : 'Max fills your remaining budget.';
     submit.disabled = !plan.ok;
     submit.textContent = plan.ok ? 'Train ' + units(plan.count) : 'Train troops';
   }
-
-  function changeSite() {
-    id = Number(site.value);
-    const c = s.countries[id],
-      rate = S.citizens.rate(c);
-    el('#train-mood').textContent =
-      rate === 1
-        ? ''
-        : S.citizens.tier(c) +
-          (rate > 1
-            ? ' · Train 25% more per point. Only the total rounds up.'
-            : ' · Training costs twice as much here.');
-    assign.querySelector('[value="new"]').textContent = 'New group · ' + S.trainingName(s, id);
-    el('[data-act^="facilities:"]').dataset.act = 'facilities:' + id;
-    for (const type of types) {
-      const row = el('[data-type="' + type + '"]');
-      const check = S.canTrain(s, id, type);
-      row.querySelector('.train-price').innerHTML =
-        icon('Coins') + ' ' + S.TROOPS[type].cost / rate + '<small>each</small>';
-      row.querySelector('.train-requirement').textContent = check.reason;
-      row.querySelector('.train-requirement').hidden = check.ok;
-      row.querySelector('.train-step').hidden = !check.ok;
-      input(type).disabled = !check.ok;
-      if (!check.ok) input(type).value = '0';
-    }
-    refresh();
-  }
-
-  site.onchange = changeSite;
   assign.onchange = refresh;
   for (const type of types) {
     const field = input(type);
@@ -186,24 +165,25 @@ export function openTraining({
     field.onblur = () => {
       if (!field.value.trim()) field.value = '0';
     };
-    field.onkeydown = (event) => {
-      if (event.key === 'Enter' && !event.isComposing && !event.repeat) {
-        event.preventDefault();
+    field.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
+        e.preventDefault();
         submit.click();
       }
     };
   }
-  root.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-train]');
-    if (!button || button.disabled) return;
-    const [action, type] = button.dataset.train.split(':');
-    const counts = quantities();
-    input(type).value =
-      action === 'max'
-        ? trainingMax(s, id, type, counts)
-        : counts[type] + { minus: -1, plus: 1, five: 5 }[action];
-    refresh();
-  });
+  for (const button of body.querySelectorAll('[data-unlock]'))
+    button.onclick = () => unlock(button.dataset.unlock);
+  for (const button of body.querySelectorAll('[data-train]'))
+    button.onclick = () => {
+      const [action, type] = button.dataset.train.split(':');
+      const counts = quantities();
+      input(type).value =
+        action === 'max'
+          ? trainingMax(s, id, type, counts)
+          : counts[type] + { minus: -1, plus: 1, five: 5 }[action];
+      refresh();
+    };
   submit.onclick = () => confirm(id, quantities(), squad());
-  changeSite();
+  refresh();
 }

@@ -639,7 +639,7 @@
     root.DungeonCapitals = active.capitals;
     root.AtlasRegions = active.places;
   }
-  function open({ selected = base.CAPITAL_ID, save } = {}) {
+  function open({ selected = base.CAPITAL_ID, save, navigation, controls, math = true } = {}) {
     const dialog = document.createElement('dialog');
     dialog.id = 'atlas-workshop';
     dialog.setAttribute('aria-labelledby', 'ws-heading');
@@ -672,7 +672,7 @@
         </section>
         <section class="ws-map">
           <div class="ws-box">
-            <canvas aria-label="Preview boundaries. Drag to pan, scroll to zoom."></canvas>
+            <canvas aria-label="Preview boundaries. Drag to pan, pinch or use + and − to zoom."></canvas>
             <div class="ws-toolbar row"><button data-ws="minus" aria-label="Zoom out">−</button><button data-ws="plus" aria-label="Zoom in">+</button><button data-ws="fit">Fit</button></div>
             <div class="ws-maptext"></div>
           </div>
@@ -879,7 +879,7 @@
         mode === 'extra'
           ? current.name
           : current.name + '  ·  ' + (mode === 'draw' ? points.length + ' corners' : chosen.size + ' selected');
-      el('.ws-maptext').textContent = summary + '  ·  Drag to pan, scroll to zoom';
+      el('.ws-maptext').textContent = summary + '  ·  Drag to pan, pinch or use + and − to zoom';
     }
     function list() {
       const host = el('.ws-list');
@@ -991,7 +991,7 @@
       el('.ws-check p').textContent =
         'Your current campaign stays saved with its borders. ' +
         (resumed ? 'Resume the campaign for this map.' : 'Choose a new home on this map.') +
-        ' Math progress follows you. The game will reload.';
+        (math ? ' Math progress follows you.' : '') + ' The game will reload.';
       el('.ws-check').hidden = false;
       btn('confirm').focus();
     }
@@ -1006,10 +1006,16 @@
       const r = canvas.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
-    canvas.onwheel = (e) => {
-      e.preventDefault();
-      zoom(Math.exp(-e.deltaY * 0.003), ...position(e));
-    };
+    navigation?.(canvas, {
+      mode: () => controls,
+      zoom,
+      start: () => { if (panning) panning.moved = true; },
+      pan(dx, dy) {
+        view.x += dx / view.k;
+        view.y += dy / view.k;
+        paint();
+      },
+    });
     canvas.onpointerdown = (e) => {
       canvas.setPointerCapture(e.pointerId);
       panning = { start: position(e), last: position(e) };

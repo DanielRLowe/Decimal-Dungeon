@@ -12,13 +12,13 @@ In one 100 vs. 100 test, the [forecast](art/atlas-battle.png) showed 35–57 pos
 
 Try a standing assignment. Press **T**, select a few units and choose **Guard borders**. Name the group “Northern Guard” and select **Face a rival**. Watch the turquoise shields move as the shared border shifts. Choose **Train** to reinforce the group and **D → Standing orders** to change its assignment.
 
-## Two ideas for a future update
+## Two more ideas to playtest
 
 ### 1. Let a player choose the next national goal
 
 The national focus system offers branches with different industrial, research and diplomatic benefits. [Paradox strategy guide, p. 20](https://forumcontent.paradoxplaza.com/public/paradox/banners/HoI_IV_Strategy_Guide.pdf#page=20)
 
-At five countries, offer a choice between **University towns** and **Rail network**. The first could reward two university projects with a new campus landmark. The second could reward connecting three neighboring countries with a visible passenger train and a railway discount. Put a preview of the reward on the map and let the other goal return later.
+After you first reach five countries, open **Goals → Great Projects**. Choose [University towns or Atlas Express](art/atlas-projects.webp). Two universities unlock a star observatory and two extra points a day. Three railways linked by land unlock a [passenger train ride](art/atlas-express.webp) and one extra influence a day. Pick a station or campus to start building. You can earn both rewards.
 
 **Playtest** — After one minute, can the player point to the next place they want to build and explain why?
 
@@ -26,6 +26,6 @@ At five countries, offer a choice between **University towns** and **Rail networ
 
 Paradox expanded the game's supply and logistics systems with *No Step Back*. [Paradox expansion announcement](https://www.paradoxinteractive.com/media/press-releases/paradox-interactive/major-hearts-of-iron-iv-expansion-released)
 
-Atlas Command already shortens trips along railway links. When the player hovers over a proposed railway, draw two routes and compare arrival days. Show which travel times change and whether that brings an exposed country within reach before its deadline. Keep the existing travel rules and use the same preview for a new airport or harbor.
+Choose a railway in **Build**. Open [Compare routes](art/atlas-routes.webp) to see where it would help. The map shows the old and proposed trips, how long work will take and whether it would finish in time for an approaching challenge. Airports and harbors have comparisons when they change the available journeys.
 
 **Playtest** — Give the player enough points for one project. Can they choose a useful location without opening every country's panel?

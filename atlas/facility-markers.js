@@ -163,6 +163,9 @@ export function drawFacilities(map, project, busy, fits, flags, globeRadius = 0)
   for (const row of map.facilities) {
     const { id, existing, projects } = row;
     const active = id === selected;
+    // The six planning targets are always available in Buildings. On the
+    // political map leave an undeveloped capital free for the player's units.
+    if (!detailed && map.data.minimalPins && !existing.length) continue;
     if (!active && !detailed && !close && layer !== 'Economy') continue;
     // At world scale give space to real facilities first. Zoom or select a
     // country to reveal a full set of planning shortcuts.
@@ -180,7 +183,10 @@ export function drawFacilities(map, project, busy, fits, flags, globeRadius = 0)
     const size = detailed ? (active ? 35 : close ? 29 : 23) : active ? 24 : 19;
     let placed;
     for (const compact of [false, true]) {
-      const keys = crowded || (compact && !active && existing.length) ? existing : row.keys;
+      const keys =
+        (!detailed && map.data.minimalPins) || crowded || (compact && !active && existing.length)
+          ? existing
+          : row.keys;
       const tile = compact ? 17 : size;
       const heading = detailed && !compact ? 19 : 0;
       const padding = heading ? 6 : 4;

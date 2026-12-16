@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { scenicGeometry } from './scenic.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // The atlas plane uses the exact coordinates of the original Natural Earth paths.
@@ -41,21 +42,43 @@ void main(){
  float lum=dot(photo,vec3(.30,.59,.11));
  vec3 norm=normalize(cross(dFdx(world),dFdy(world)));
  float relief=dot(norm,normalize(vec3(-.65,1.,-.7)));
- vec3 base=mix(photo*vec3(.86,.93,.85),land.rgb,strength);
- base*=clamp(1.+(lum-.74)*1.32*strength+(relief-.71)*.42,.54,1.32);
- float grain=hash(gl_FragCoord.xy);
- float ridge=noise(world.xz*3.)+.45*noise(world.xz*8.);
- base+=.044*(ridge-.72)+.024*(grain-.5);
- float a=noise(world.xz*vec2(.07,.23)+time*.033);
- float b=noise(world.xz*vec2(.9,4.)+a*2.+time*.17);
- float ripples=pow(b,4.)*.075;
- vec3 sea=mix(vec3(.046,.17,.255),vec3(.13,.39,.475),clamp((lum-.39)*2.8,0.,1.));
- sea+=.038*(a-.5)+ripples+.013*grain;
+ // Separate the relief from the printed ink. Mipmapped atlas samples
+ // provide the high-pass detail of a shaded relief engraving.
+ float local=dot(texture2D(cover,atlas,2.1).rgb,vec3(.30,.59,.11));
+ float etch=clamp(lum-local,-.14,.14);
+ float mountain=smoothstep(.10,1.,world.y/max(.001,lift));
+ float grain=hash(gl_FragCoord.xy)-.5;
+ float ridge=noise(world.xz*3.)+.47*noise(world.xz*10.);
+ float stain=noise(world.xz*.157)-.5;
+ vec3 print=mix(photo*vec3(.87,.91,.87),land.rgb,strength);
+ float shading=clamp(.933+(lum-.727)*.83*strength+(relief-.695)*.31+etch*1.28,.47,1.35);
+ vec4 wash=texture2D(ink,tile,3.8);
+ float edge=clamp(length(land.rgb-wash.rgb)*1.32+1.-wash.a,0.,1.);
+ shading*=1.-.24*edge*strength;
+ // A thin coat of neutral ink unifies bright faction colors and
+ // preserves variation in the underlying terrain on light countries.
+ float brightest=max(max(print.r,print.g),print.b);
+ float matte=smoothstep(.62,.95,brightest)*strength;
+ print=mix(print,vec3(dot(print,vec3(.30,.59,.11)))*.64,matte*.22);
+ vec3 base=print*shading;
+ base=mix(base,vec3(.66,.72,.81),.28*mountain*mountain);
+ base+=.028*(ridge-.735)+.039*grain+.042*stain;
+ // Seafloor relief, broken light and shallow coastal shelves. The
+ // water stays dark enough for flags, order arrows and tiny islands.
+ float a=noise(world.xz*vec2(.018,.021)+time*.012);
+ float b=noise(world.xz*vec2(.84,4.2)+a*2.+time*.115);
+ float ripples=smoothstep(.75,.99,b)*.018;
+ float shelf=wash.a;
+ float coast=texture2D(ink,tile,2.35).a;
+ float seaLight=clamp((lum-.336)*3.+.19*a+.14*stain,0.,1.);
+ vec3 sea=mix(vec3(.038,.067,.132),vec3(.184,.274,.396),seaLight);
+ sea+=.044*(a-.5)+ripples+.019*grain+.32*etch;
  vec2 grid=abs(fract(atlas*vec2(36.,15.2)+vec2(0.,.3))-.5);
- sea+=.038*showGrid*(1.-smoothstep(0.,.035/px,min(grid.x,grid.y)));
- // Sample the silhouette at neighboring mip levels for a soft continental shelf.
- float coast=texture2D(ink,tile,3.).a;
- sea+=vec3(.13,.32,.31)*coast;
+ sea+=.012*showGrid*(1.-smoothstep(0.,.045/px,min(grid.x,grid.y)));
+ sea+=vec3(.043,.126,.142)*shelf;
+ sea+=vec3(.208,.326,.316)*coast;
+ float polar=abs(atlas.y-.5);
+ sea=mix(sea,vec3(.062,.122,.19)+.013*grain,smoothstep(.486,.52,polar));
  vec3 c=mix(sea,base,land.a);
  gl_FragColor=vec4(c,1.);
 }`;
@@ -106,6 +129,7 @@ export class Table {
     this.scene.add(this.land);
     this.batches = new Map();
     this.geos = new Map();
+    this.miniature = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     this.material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
     const disc = document.createElement('canvas');
     disc.width = disc.height = 64;
@@ -119,19 +143,27 @@ export class Table {
     this.shadow = new T.MeshBasicMaterial({ map: texture(disc), transparent: true, depthWrite: false });
     this.geos.set('shadow', new T.PlaneGeometry(1.45, 1.13).rotateX(-Math.PI / 2));
     this.object = new T.Object3D();
-    this.load();
+    this.loaded = this.load();
   }
   async load() {
     if (!window.AtlasModels) return;
-    const bytes = Uint8Array.from(atob(AtlasModels), (x) => x.charCodeAt(0));
-    const { scene } = await new GLTFLoader().parseAsync(bytes.buffer, '');
-    // The GLB has one colored mesh per model with separate animation pivots.
+    const loader = new GLTFLoader();
+    const decode = (encoded) =>
+      loader.parseAsync(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer, '');
+    const { scene } = await decode(AtlasModels);
+    // Keep a single copy of each mesh for the atlas, previews and replays.
     this.models = scene;
+    if (window.AtlasScenery) scene.add((await decode(AtlasScenery)).scene);
   }
   geometry(name, team) {
     if (name === 'shadow') return this.geos.get(name);
     const key = name + team;
     if (this.geos.has(key)) return this.geos.get(key);
+    if (name.startsWith('site/')) {
+      const geo = scenicGeometry(name.slice(5));
+      this.geos.set(key, geo);
+      return geo;
+    }
     const model = this.models?.getObjectByName(name);
     if (!model?.isMesh) return;
     const geo = model.geometry.clone();
@@ -143,13 +175,17 @@ export class Table {
     this.geos.set(key, geo);
     return geo;
   }
-  add(name, x, h, z, size, angle = 0, team = '', phase = 0, pitch = 0) {
+  add(name, x, h, z, size, angle = 0, team = '', phase = 0, pitch = 0, roll = 0) {
     const key = name + team;
     let batch = this.batches.get(key);
     if (!batch) {
       const geo = this.geometry(name, team);
       if (!geo) return;
-      batch = new T.InstancedMesh(geo, name === 'shadow' ? this.shadow : this.material, 1024);
+      batch = new T.InstancedMesh(
+        geo,
+        name === 'shadow' ? this.shadow : name.startsWith('site/') ? this.miniature : this.material,
+        name.startsWith('site/') ? 6 : 1024,
+      );
       batch.frustumCulled = false;
       batch.count = 0;
       this.batches.set(key, batch);
@@ -158,11 +194,11 @@ export class Table {
     if (batch.count >= 1024) return;
     const o = this.object;
     o.position.set(x, h, z);
-    o.rotation.set(pitch, angle, 0, 'YXZ');
+    o.rotation.set(pitch, angle, roll, 'YXZ');
     o.scale.setScalar(size);
     o.updateMatrix();
     batch.setMatrixAt(batch.count++, o.matrix);
-    if (name === 'soldier' || name === 'helicopter') {
+    if (name === 'soldier' || name === 'helicopter' || name === 'aurora') {
       const m = this.models.getObjectByName(name);
       for (const part of m.children) {
         const p = part.position;
@@ -178,6 +214,7 @@ export class Table {
           team,
           0,
           name === 'soldier' ? Math.sin(phase) * (part.name === 'leftLeg' ? 0.32 : -0.32) : 0,
+          name === 'aurora' ? phase * 14 : 0,
         );
       }
     }
@@ -204,7 +241,7 @@ export class Table {
     }
     ink.needsUpdate = true;
     u.rect.value.set(...rect);
-    u.strength.value = terrain ? 0.12 : 0.66;
+    u.strength.value = terrain ? 0.14 : 0.91;
     u.showGrid.value = bordersOnly ? 0 : 1;
   }
   render(v, time) {

@@ -1,3 +1,9 @@
+import { skylineSize } from './scenic.js';
+import { railLine, ride, track, locomotive } from './railway.mjs';
+import { domains, countryGrid } from './dominions.mjs';
+import { frontLines, drawArrow, routeArc, armyBadge, claimGlow } from './fronts.js';
+import { politicalColor, countryLabels, clearTypeCache } from './cartography.js';
+import { bindNavigation, cameraTrip, extent } from './navigation.mjs';
 import { paintPlaces, paintNames, placesIn, regionPath } from './places.js';
 import { Table } from './scene.js';
 import { Globe } from './globe.js';
@@ -11,7 +17,6 @@ import {
   globeWorld,
   nearestMarker,
   groupUnits,
-  unitSlot,
 } from './projections.mjs';
 const { NATIONS: lands, landPath } = DungeonCampaign,
   S = AtlasStrategy,
@@ -19,38 +24,6 @@ const { NATIONS: lands, landPath } = DungeonCampaign,
 import waterways from './rivers.txt';
 const rivers = new Path2D(waterways);
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
-const colors = [
-  '#87ad8b',
-  '#cba46c',
-  '#7dacca',
-  '#b695ae',
-  '#d19676',
-  '#95b497',
-  '#7bbdb5',
-  '#c9bd8c',
-  '#9ba2c9',
-  '#dfb882',
-  '#91b49c',
-  '#b9908a',
-  '#9abfcc',
-];
-const countryColors = {
-  FRA: '#5997cb',
-  ESP: '#dfad59',
-  ITA: '#76aa81',
-  DEU: '#b17c79',
-  GBR: '#c8818a',
-  POL: '#be98b7',
-  CHE: '#bf7864',
-  BEL: '#beab7c',
-  PRT: '#78aba1',
-  IRL: '#92be75',
-  AUT: '#c9ac80',
-  USA: '#709bce',
-  CAN: '#c67969',
-  MEX: '#88b787',
-  RUS: '#98aba4',
-};
 const waters = [
   ['NORTH ATLANTIC', 386, 130],
   ['NORTH SEA', 507, 101],
@@ -67,6 +40,13 @@ const waters = [
 ];
 const lakes = new Path2D(C.lakePath),
   other = new Path2D(landPath);
+// Keep models large enough to read while leaving space for neighboring
+// capitals. This is shared by placement and the lettering collision pass.
+const cityWidth = (k, active, size) =>
+  Math.min(
+    clamp(k * 2.42, 14, active ? 92 : 70) * (active ? 1.42 : 1),
+    clamp(size * 0.33, active ? 26 : 15, active ? 116 : 68),
+  );
 const paths = lands.map((n) => new Path2D(n.path));
 const shapes = lands.map((n) => {
   const coords = n.path.match(/[0-9.]+,[0-9.]+/g);
@@ -118,6 +98,7 @@ const img = (src) => Object.assign(new Image(), { src });
 const flags = lands.map((n) => img(n.flag || AtlasArt.flags[n.iso2]));
 const earth = img(AtlasArt.earth),
   heights = img(AtlasArt.heights);
+export const atlasSheet = { order, shapes, flags, paths, earth, lakes, other };
 const canvas = () => document.createElement('canvas');
 const hit = canvas().getContext('2d');
 const off = (x, y, w, h, p = 48) => x < -p || x > w + p || y < -p || y > h + p;
@@ -147,10 +128,24 @@ export class AtlasMap {
     this.base = host.querySelector('#surface');
     this.top = host.querySelector('#details');
     this.paint = canvas();
+    this.lettering = canvas();
+    const redraw = () => {
+      this.fresh = true;
+    };
+    for (const im of flags) if (!im.complete) im.addEventListener('load', redraw, { once: true });
+    document.fonts.ready.then(() => {
+      clearTypeCache();
+      this.textKey = null;
+      redraw();
+    });
     this.ctx = this.top.getContext('2d');
     this.flat = host.querySelector('#flat').getContext('2d');
-    this.v = { x: 500, y: 130, az: 0, tilt: 0.57, scale: 11, lift: 0 };
+    this.v = { x: 500, y: 130, az: 0, tilt: 0.42, scale: 11, lift: 0 };
     this.sheet = img('atlas-ui/pieces.png');
+    this.skySheet = img('atlas-ui/islands.webp');
+    this.prizeSheet = img('atlas-ui/wonders.webp');
+    this.prizeSheet.onload = this.skySheet.onload = this.sheet.onload = redraw;
+    this.airships = [];
     this.markers = [];
     this.facilityPins = [];
     this.isGlobe = false;
@@ -172,6 +167,12 @@ export class AtlasMap {
     heightCrop.getContext('2d').drawImage(heights, 0, -30);
     try {
       this.table = new Table(this.base, earth, heightCrop, this.paint);
+      this.table.loaded.then(
+        () => {
+          this.fresh = true;
+        },
+        (e) => console.warn('Using map sprites', e),
+      );
       this.base.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
         this.fallback();
@@ -193,6 +194,7 @@ export class AtlasMap {
     this.handlers.fallback();
   }
   resize() {
+    this.finishTrip();
     const { width: w, height: h } = this.host.getBoundingClientRect();
     const q = this.data?.quality || 'balanced',
       dpr = Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'low' ? 1 : 1.4);
@@ -210,7 +212,34 @@ export class AtlasMap {
   update(data) {
     const old = this.data;
     this.data = data;
+    this.fresh = true;
     this.facilities = facilityRows(data);
+    const honors = data.s?.medals;
+    const earned =
+      honors?.includes('Atlas Express') || honors?.includes('University towns')
+        ? S.greatProjects(data.s).filter((p) => p.done && p.connected)
+        : [];
+    const stations = earned.find((p) => p.key === 'rail')?.plan;
+    this.railway = stations ? railLine(stations.map((st) => this.cap(st.id))) : null;
+    this.stationIds = stations?.map((st) => st.id);
+    this.stations = this.stationIds?.join();
+    if (!this.railway) this.railTime = null;
+    this.observatory = earned.find((p) => p.key === 'university')?.plan[1].id;
+    if (
+      this.following &&
+      (!this.railway ||
+        old?.s !== data.s ||
+        old?.selected !== data.selected ||
+        data.layer !== 'Political' ||
+        data.moving ||
+        data.placing ||
+        data.bordersOnly)
+    )
+      this.following = null;
+    this.lines = data.s ? [...groupUnits(data.s.units)] : [];
+    this.selectedUnits = new Set(data.moving);
+    this.posts ??= new Map();
+    this.sets ??= new Map();
     this.developed = new Set(this.facilities.filter((r) => r.existing.length).map((r) => r.id));
     this.construction = data.s?.countries.map((country) => S.projects(country).length);
     this.facilityPins = [];
@@ -257,11 +286,13 @@ export class AtlasMap {
     if (old?.quality !== data.quality) this.resize();
     const key = [
       data.layer,
+      this.stations,
       data.bordersOnly,
       data.layer === 'Buildings' && [...this.developed].join(),
       data.target,
       !!data.moving,
       [...this.contested].join(),
+      data.s?.warnings.map((w) => w.target).join(),
       data.selected,
       data.spot?.id,
       data.front.join(),
@@ -271,10 +302,11 @@ export class AtlasMap {
         .map((c) => c.id)
         .join(),
       data.s?.factions[0].color,
+      data.s?.factions[0].name,
       defense && Array.from(this.borders, ([id, b]) => id + borderColor(b)).join(),
       defense && Array.from(this.enclosed.keys()).join(),
       JSON.stringify(data.s?.pacts),
-      data.s?.countries.map((c) => c.built.length + JSON.stringify(c.site)).join(''),
+      data.s?.countries.map((c) => c.built.length + c.name + JSON.stringify(c.site)).join(''),
     ].join('|');
     if (key !== this.key) {
       this.dirty = true;
@@ -310,7 +342,7 @@ export class AtlasMap {
         { trade: '#dcb570', peace: '#7eb8da', alliance: '#52c8a0' }[S.relation(s, n.id)] ||
         (!f ? '#9ba5a0' : f.id === 0 ? f.color : '#c17970')
       );
-    return f?.color || n.color || countryColors[n.code] || colors[n.tint % colors.length];
+    return f?.color || politicalColor(n);
   }
   borderHint(id) {
     const c = this.data.s?.countries[id];
@@ -426,6 +458,10 @@ export class AtlasMap {
     if (this.data.moving || this.data.placing) return;
     return this.facilityPins.find((p) => x >= p.left && x <= p.right && y >= p.top && y <= p.bottom);
   }
+  atSkyship(x, y) {
+    if (this.data.moving || this.data.placing || this.isGlobe) return false;
+    return this.airships.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r * 0.57);
+  }
   choose(x, y, add) {
     const marker = this.groupAt(x, y, add);
     if (marker) {
@@ -437,10 +473,25 @@ export class AtlasMap {
       this.handlers.unit(marker[0], add);
       return;
     }
+    if (!this.data.moving && !this.data.placing) {
+      const badge = nearestMarker(this.unitTags, x, y);
+      const traveler =
+        badge && this.data.s?.units.find((u) => u.id === badge[0] && u.move && !u.owner && !u.transit);
+      if (traveler) {
+        this.handlers.hover(-1);
+        this.handlers.travel(traveler.route?.at(-1) ?? traveler.move.to);
+        return;
+      }
+    }
     const facility = this.facilityAt(x, y);
     if (facility) {
       this.handlers.hover(-1);
       this.handlers.facility(facility.id, facility.key);
+      return;
+    }
+    if (this.atSkyship(x, y)) {
+      this.handlers.hover(-1);
+      this.handlers.skyship();
       return;
     }
     const at = this.world(x, y),
@@ -453,6 +504,22 @@ export class AtlasMap {
       else this.handlers.select(id, ...at);
     }
   }
+  landmark(project) {
+    this.toggleGlobe(false);
+    const v = this.v;
+    v.az = 0;
+    v.tilt = this.table ? 0.79 : 0;
+    if (project.key === 'rail' && this.railway) {
+      const train = ride(this.railway, 0, 32);
+      v.az = this.table ? -train.engine.angle : 0;
+      this.center(train.engine.x, train.engine.y, 32);
+      this.following = { started: null };
+      this.railTime = null;
+    } else {
+      const cap = this.cap(project.plan[1].id);
+      this.center(cap.x, cap.y, Math.max(45, this.v.scale));
+    }
+  }
   focus(id, zoom = 'normal') {
     const n = lands[id],
       v = this.v;
@@ -461,7 +528,7 @@ export class AtlasMap {
     const scale = close
       ? Math.max(34, v.scale)
       : zoom === 'start'
-        ? clamp(v.h / 65, 7, 13)
+        ? clamp(v.h / 84, 5.8, 10.1)
         : zoom === 'same'
           ? v.scale
           : clamp(v.h / (size * 2.4), 3, 20);
@@ -470,7 +537,34 @@ export class AtlasMap {
       this.pointGlobe(center.x, center.y);
       return;
     }
+    const before = this.isGlobe ? null : { ...v };
     this.center(center.x, center.y, scale);
+    if (zoom !== 'start') this.glide(before);
+  }
+  finishTrip() {
+    if (!this.glidePath) return;
+    Object.assign(this.v, this.glidePath.target);
+    this.glidePath = null;
+    this.changed = true;
+  }
+  glide(before) {
+    if (
+      !before ||
+      !this.painted ||
+      !this.table ||
+      this.isGlobe ||
+      !this.data?.motion ||
+      this.data.quality === 'low'
+    )
+      return;
+    const now = performance.now();
+    const path = cameraTrip(before, { ...this.v }, this.min, now);
+    if (!path) return;
+    this.handlers.hover(-1);
+    this.glidePath = path;
+    this.interacting = true;
+    this.settleAfter = path.until;
+    Object.assign(this.v, path.at(now));
   }
   center(x, y, scale = this.v.scale) {
     if (this.isGlobe) this.toggleGlobe(false);
@@ -482,6 +576,8 @@ export class AtlasMap {
     this.limit();
   }
   limit() {
+    this.glidePath = null;
+    this.following = null;
     const v = this.v;
     v.x = wrapX(v.x);
     v.y = clamp(v.y, 0, 540);
@@ -496,6 +592,8 @@ export class AtlasMap {
   }
   toggleGlobe(on) {
     if (this.isGlobe === on) return;
+    this.finishTrip();
+    this.following = null;
     const v = this.v;
     if (on) {
       this.globe ??= new Globe({ earth, heights, lands, paths, outlines, shapes, flags, lakes, other });
@@ -508,6 +606,7 @@ export class AtlasMap {
     this.markers = [];
     this.facilityPins = [];
     this.pins = [];
+    this.capLabels = new Set();
     this.groups = [];
     this.targets = [];
     this.dirty = this.changed = true;
@@ -542,8 +641,63 @@ export class AtlasMap {
     this.v.y += a[1] - b[1];
     this.limit();
   }
+  routeClipped(paths) {
+    if (this.isGlobe || !paths?.length) return false;
+    const { w, h } = this.v;
+    const left = this.handlers.offset() * 2 + 28;
+    for (const id of new Set(paths.flat())) {
+      const capital = this.cap(id);
+      const [x, y] = this.screen(capital.x, capital.y);
+      if (x < left || x > w - 85 || y < 80 || y > h - 238) return true;
+    }
+    return false;
+  }
+  frameRoute(paths, to, review = false) {
+    if (!paths?.length || this.isGlobe) return this.focus(to);
+    const before = { ...this.v };
+    const sites = [...new Set(paths.flat())];
+    const points = sites.map((id) => {
+      const a = this.cap(id);
+      return [a.x, a.y];
+    });
+    const area = extent(points);
+    const { w, h } = this.v;
+    const roomX = Math.max(w * 0.36, w - 2 * this.handlers.offset() - 202);
+    const roomY = Math.max(h * 0.235, h - (review ? 393 : 238));
+    const k = clamp(Math.min(roomX / Math.max(26, area.w), roomY / Math.max(14, area.h)), this.min, 18);
+    this.v.tilt = this.table ? 0.3 : 0;
+    this.v.az = 0;
+    // Make space for the confirmation tray under the projected trip.
+    this.center(area.x + 57 / k, area.y + (review ? 67 : 5) / k, k);
+    this.glide(before);
+  }
+  frameEmpire() {
+    const { s } = this.data;
+    if (!s) return;
+    const before = this.isGlobe ? null : { ...this.v };
+    const holdings = lands.filter((n) => s.owners[n.id] === 0);
+    const points = holdings.flatMap((n) => {
+      const { x, y } = this.cap(n.id);
+      return [
+        [n.x, n.y],
+        [x, y],
+      ];
+    });
+    const area = extent(points);
+    const padding = Math.max(10, ...holdings.map((n) => shapes[n.id].size));
+    const { w, h } = this.v;
+    const scale = Math.min(
+      20,
+      (w - Math.min(220, w / 4)) / (area.w + padding * 1.5),
+      (h - 150) / (area.h + padding * 1.5),
+    );
+    this.v.az = this.v.tilt = 0;
+    this.center(area.x, area.y, Math.max(this.min, scale));
+    this.glide(before);
+  }
   control(k) {
     const v = this.v;
+    const before = this.isGlobe ? null : { ...v };
     if (k === 'globe') return this.toggleGlobe(!this.isGlobe);
     if (this.isGlobe) {
       if (k === 'left' || k === 'right')
@@ -561,6 +715,16 @@ export class AtlasMap {
       if (k === 'tilt') v.tilt = v.tilt < 0.2 ? 0.57 : v.tilt < 0.8 ? 0.99 : 0;
     }
     this.limit();
+    if (k === 'world' || k === 'north' || k === 'tilt') this.glide(before);
+  }
+  onNavigate() {
+    this.glidePath = null;
+    this.following = null;
+    // Momentum produces many more input events than frames. Keep the
+    // continuous camera at full precision, and wait for a quiet moment
+    // before regenerating the most detailed political texture.
+    this.settleAfter = performance.now() + 140;
+    this.interacting = true;
   }
   setupControls() {
     const el = this.top,
@@ -569,39 +733,33 @@ export class AtlasMap {
       const r = el.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
-    let drag = null,
-      gestureScale = 1;
-    // Safari sends trackpad pinch as a WebKit gesture instead of ctrl-wheel.
-    el.addEventListener(
-      'gesturestart',
-      (e) => {
-        e.preventDefault();
-        gestureScale = 1;
+    let drag = null;
+    bindNavigation(el, {
+      mode: () => this.data.controls,
+      start: () => {
+        this.onNavigate();
+        this.handlers.hover(-1);
+        if (drag) drag.moved = true;
       },
-      { passive: false },
-    );
-    el.addEventListener(
-      'gesturechange',
-      (e) => {
-        e.preventDefault();
-        if (e.scale > 0) {
-          this.zoom(e.scale / gestureScale, ...pos(e));
-          gestureScale = e.scale;
-        }
+      pan: (x, y) => this.pan(x, y),
+      zoom: (factor, x, y) => this.zoom(factor, x, y),
+      turn: (angle, tilt, x, y) => {
+        if (this.isGlobe) return this.pan(angle * this.view().r, tilt * this.view().r);
+        if (!this.table) return;
+        const a = this.world(x, y, false);
+        v.az += angle;
+        v.tilt = clamp(v.tilt + tilt, 0, 1.06);
+        const b = this.world(x, y, false);
+        v.x += a[0] - b[0];
+        v.y += a[1] - b[1];
+        this.limit();
       },
-      { passive: false },
-    );
-    el.onwheel = (e) => {
-      e.preventDefault();
-      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? v.w : 1;
-        this.pan(e.deltaX * unit, e.deltaY * unit);
-        return;
-      }
-      this.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0025)), ...pos(e));
-    };
+    });
     el.oncontextmenu = (e) => e.preventDefault();
     el.onpointerdown = (e) => {
+      this.glidePath = null;
+      this.following = null;
+      this.handlers.hover(-1);
       el.setPointerCapture(e.pointerId);
       drag = { start: pos(e), prev: pos(e), right: e.button === 2, add: e.shiftKey, moved: false };
       el.style.cursor = 'grabbing';
@@ -609,6 +767,7 @@ export class AtlasMap {
     el.onpointermove = (e) => {
       const [x, y] = pos(e);
       if (!drag) {
+        if (this.glidePath) return;
         const marker = this.groupAt(x, y, e.shiftKey);
         const tag = marker || (!this.data.moving && !this.data.placing && nearestMarker(this.unitTags, x, y));
         const unit = tag && this.data.s?.units.find((u) => u.id === tag[0]);
@@ -616,7 +775,7 @@ export class AtlasMap {
           const faction = this.data.s.factions[unit.owner];
           const stack = tag[4];
           if (stack && !this.data.moving) {
-            el.style.cursor = marker ? 'pointer' : 'grab';
+            el.style.cursor = marker || (unit.move && !unit.owner && !unit.transit) ? 'pointer' : 'grab';
             this.handlers.hover(unit.country, x, y, {
               name:
                 faction.name +
@@ -625,7 +784,8 @@ export class AtlasMap {
                 ' groups' +
                 (stack.assigned ? ' · ' + stack.assigned + ' on guard duty' : ''),
               label: unit.move
-                ? 'To ' + this.name(unit.route?.at(-1) ?? unit.move.to)
+                ? (!unit.owner && !unit.transit ? 'View trip to ' : 'To ') +
+                  this.name(unit.route?.at(-1) ?? unit.move.to)
                 : marker
                   ? this.name(unit.country) + ' · Click to manage troops'
                   : this.name(unit.country),
@@ -633,7 +793,8 @@ export class AtlasMap {
             return;
           }
           const label = unit.move
-            ? 'To ' + this.name(unit.route?.at(-1) ?? unit.move.to)
+            ? (!unit.owner && !unit.transit ? 'View trip to ' : 'To ') +
+              this.name(unit.route?.at(-1) ?? unit.move.to)
             : !marker
               ? this.name(unit.country)
               : this.data.moving?.includes(unit.id)
@@ -660,8 +821,18 @@ export class AtlasMap {
           this.handlers.hover(facility.id, x, y, facilityHint(this, facility));
           return;
         }
+        if (this.atSkyship(x, y)) {
+          el.style.cursor = 'pointer';
+          this.handlers.hover(this.data.sky.station, x, y, {
+            name: 'Skyship Aurora',
+            label: 'Open hangar · ' + this.data.sky.fuel + ' fuel',
+          });
+          return;
+        }
         const id = this.locate(x, y),
-          poi = this.placeAt(x, y) || this.regionAt(...this.world(x, y), id) || this.borderHint(id);
+          poi = this.data.moving
+            ? null
+            : this.placeAt(x, y) || this.regionAt(...this.world(x, y), id) || this.borderHint(id);
         el.style.cursor = id >= 0 ? 'pointer' : 'grab';
         this.handlers.hover(id, x, y, poi);
         return;
@@ -669,6 +840,7 @@ export class AtlasMap {
       this.handlers.hover(-1);
       if (Math.hypot(x - drag.start[0], y - drag.start[1]) < 4 && !drag.moved) return;
       drag.moved = true;
+      this.onNavigate();
       if (this.isGlobe) this.pan(drag.prev[0] - x, drag.prev[1] - y);
       else if ((drag.right || drag.add) && this.table) {
         v.az += (x - drag.prev[0]) * 0.008;
@@ -692,12 +864,20 @@ export class AtlasMap {
     };
     el.onpointerleave = () => this.handlers.hover(-1);
     el.ondblclick = (e) => this.zoom(1.7, ...pos(e));
-    this.mini.onclick = (e) => {
+    const jump = (e) => {
+      this.onNavigate();
       const r = this.mini.getBoundingClientRect();
-      const x = (1000 * (e.clientX - r.left)) / r.width,
-        y = (540 * (e.clientY - r.top)) / r.height;
+      const x = clamp((1000 * (e.clientX - r.left)) / r.width, 0, 1000),
+        y = clamp((540 * (e.clientY - r.top)) / r.height, 0, 540);
       if (this.isGlobe) this.pointGlobe(x, y);
       else this.center(x, y);
+    };
+    this.mini.onpointerdown = (e) => {
+      this.mini.setPointerCapture(e.pointerId);
+      jump(e);
+    };
+    this.mini.onpointermove = (e) => {
+      if (this.mini.hasPointerCapture(e.pointerId)) jump(e);
     };
     new ResizeObserver(() => this.resize()).observe(this.host);
   }
@@ -716,28 +896,41 @@ export class AtlasMap {
       minY = Math.min(...ys),
       maxY = Math.max(...ys);
     const last = this.rect;
+    const traveling = !!this.interacting;
+    // During a pinch the relief already lives on the GPU. Stay inside
+    // the painted tile until we actually need more geography.
     if (
       !this.dirty &&
       last &&
-      Math.abs(Math.log(scale / this.painted)) < 0.27 &&
+      Math.abs(Math.log(scale / this.painted)) < (traveling ? 0.98 : 0.27) &&
       minX >= last[0] - 1 &&
       maxX <= last[0] + last[2] + 1 &&
-      Math.max(minY, 0) >= last[1] - 1 &&
-      Math.min(maxY, 540) <= last[1] + last[3] + 1
+      minY >= last[1] - 1 &&
+      maxY <= last[1] + last[3] + 1
     )
       return;
-    const pad = 0.17,
+    const pad = traveling && scale < this.painted ? 0.37 : 0.17,
       dx = (maxX - minX) * pad,
       dy = (maxY - minY) * pad;
     const x = minX - dx,
-      y = clamp(minY - dy, 0, 539),
+      y = minY - dy,
       rw = maxX + dx - x,
-      rh = clamp(maxY + dy, 1, 540) - y;
+      rh = maxY + dy - y;
     this.rect = [x, y, rw, rh];
     this.painted = scale;
+    this.previewPaint = traveling;
     this.dirty = false;
+    this.textKey = null;
     const { layer, quality } = this.data;
-    const max = quality === 'high' ? 4096 : quality === 'low' ? 1280 : 2560;
+    const max = traveling
+      ? quality === 'low'
+        ? 1060
+        : 1570
+      : quality === 'high'
+        ? 4096
+        : quality === 'low'
+          ? 1280
+          : 2560;
     const res = Math.min(max / Math.max(rw, rh), scale * 1.7);
     const p = this.paint;
     p.width = Math.ceil(rw * res);
@@ -748,10 +941,26 @@ export class AtlasMap {
     this.strips = copies(x, x + rw);
     this.localPlaces = [];
     this.groves = [];
+    // At world scale there are often three visible longitude copies.
+    // Rasterize the countries once, then pan across repeated copies of
+    // that sheet. Ownership or layer changes invalidate the sheet.
+    const overview = scale < 2.3 && layer !== 'Regions';
+    if (overview && (!this.worldInk || this.worldKey !== this.key || this.worldQuality !== quality)) {
+      this.worldInk ??= canvas();
+      const width = quality === 'low' ? 1340 : quality === 'high' ? 3320 : 2360;
+      this.worldInk.width = width;
+      this.worldInk.height = Math.round(width * 0.54);
+      const world = this.worldInk.getContext('2d');
+      world.scale(width / 1000, this.worldInk.height / 540);
+      this.paintStrip(world, [0, 0, 1000, 540], 1.48, true);
+      this.worldKey = this.key;
+      this.worldQuality = quality;
+    }
     for (const shift of this.strips) {
       g.save();
       g.setTransform(p.width / rw, 0, 0, p.height / rh, ((shift - x) * p.width) / rw, (-y * p.height) / rh);
-      this.paintStrip(g, [x - shift, y, rw, rh], scale);
+      if (overview) g.drawImage(this.worldInk, 0, 0, 1000, 540);
+      else this.paintStrip(g, [x - shift, y, rw, rh], scale);
       g.restore();
     }
     this.table?.paint(
@@ -761,25 +970,40 @@ export class AtlasMap {
     );
     this.paintMini();
   }
-  paintStrip(g, rect, scale) {
+  paintStrip(g, rect, scale, overview = false) {
     const { s, layer, selected, front, quality, moving, target } = this.data;
     const bordersOnly = this.data.bordersOnly || layer === 'Defense' || layer === 'Buildings';
     const [x, y, rw, rh] = rect;
-    g.fillStyle = '#879786';
+    g.fillStyle = '#86949a';
     g.fill(other, 'evenodd');
     const visible = lands.filter((n) => {
       let a = shapes[n.id];
       return a.r >= x && a.l <= x + rw && a.b >= y && a.t <= y + rh;
     });
 
+    g.lineJoin = 'round';
+    const national = new Path2D();
     for (const n of visible) {
-      const path = paths[n.id];
       g.fillStyle = this.color(n);
-      g.fill(path, 'evenodd');
-      g.lineWidth = 1.35 / scale;
-      g.strokeStyle = '#182a36';
-      g.stroke(outlines[n.id]);
+      g.fill(paths[n.id], 'evenodd');
+      national.addPath(outlines[n.id]);
     }
+    // A fine ink boundary with a recessed edge on either side. A single
+    // compound path avoids double-darkening the shared land borders.
+    g.globalCompositeOperation = 'source-atop';
+    const rim = (width, color) => {
+      g.lineWidth = width / scale;
+      g.strokeStyle = color;
+      g.stroke(national);
+    };
+    if (layer !== 'Terrain' && (!this.previewPaint || overview)) {
+      const size = clamp(0.68 + scale * 0.058, 0.73, 1.54);
+      if (quality !== 'low') rim(10.4 * size, '#25203422');
+      rim(5.6 * size, '#17182847');
+      rim(2.7 * size, '#ffebd051');
+    }
+    rim(layer === 'Terrain' ? 1.25 : 1.61, '#181624de');
+    g.globalCompositeOperation = 'source-over';
     if (!bordersOnly) this.localPlaces.push(...paintPlaces(g, visible, paths, rect, scale, this.data));
     g.lineJoin = 'round';
     g.globalCompositeOperation = 'source-atop';
@@ -790,11 +1014,18 @@ export class AtlasMap {
     }
     // Draw illustrative land connections between nearby capitals. Flying and
     // island connections are separate from these roads.
-    if (scale > 5 && layer !== 'Regions' && !bordersOnly) {
+    if (scale > 9 && layer !== 'Regions' && !bordersOnly) {
       for (const n of visible) {
         const cap = this.cap(n.id);
         for (const id of n.neighbors) {
           if (id < n.id || n.seaNeighbors.includes(id)) continue;
+          if (
+            this.stationIds &&
+            this.stationIds.includes(id) &&
+            this.stationIds.includes(n.id) &&
+            (id === this.stationIds[1] || n.id === this.stationIds[1])
+          )
+            continue;
           const b = this.cap(id),
             l = Math.hypot(cap.x - b.x, cap.y - b.y);
           if (
@@ -831,6 +1062,7 @@ export class AtlasMap {
       }
     }
     g.globalCompositeOperation = 'source-over';
+    if (this.railway && !bordersOnly && layer !== 'Regions' && scale > 3) track(g, this.railway, scale);
     for (const n of visible) {
       const id = n.id,
         active = id === selected,
@@ -850,14 +1082,15 @@ export class AtlasMap {
               ? '#a2f8eb'
               : active
                 ? '#ffdf7c'
-                : '#f8e6ab';
+                : '#ffedb999';
         g.stroke(outlines[id]);
         if (active || planned) {
-          g.fillStyle = planned ? '#65f3d35c' : '#ffeb912a';
+          g.fillStyle = planned ? '#65f3d33c' : '#ffeb9116';
           g.fill(paths[id], 'evenodd');
         }
       }
     }
+    frontLines(g, this.data, visible, lands, paths, scale);
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = 'black';
     g.fill(lakes, 'evenodd');
@@ -954,13 +1187,72 @@ export class AtlasMap {
     const w = this.sheet.naturalWidth / 4;
     this.ctx.drawImage(this.sheet, (i % 4) * w, Math.floor(i / 4) * w, w, w, x - px / 2, y - px / 2, px, px);
   }
+  drawAirship(time, busy, fits) {
+    const { sky, s } = this.data;
+    if (!sky || !s || this.v.scale < 4.5 || this.contested.size || this.data.placing) return;
+    const { w, h, scale, az, tilt } = this.v;
+    const station = this.cap(sky.station);
+    const [cx, cy] = this.screen(station.x, station.y);
+    if (off(cx, cy, w, h, 40)) return;
+    const size = clamp(13 + scale * 0.75, 16, 27);
+    const radius = size * 1.8,
+      dist = radius + 56;
+    // Reserve a quiet patch of sky before applying wind motion. A marker
+    // shouldn't jump to the other side of the city on every animation tick.
+    const slot = [
+      [-dist, -38],
+      [dist, -54],
+      [-dist, 22],
+      [dist, 38],
+      [0, -116],
+      [0, 117],
+    ]
+      .map(([a, b]) => [a + cx, b + cy])
+      .find(
+        ([x, y]) =>
+          x > radius + 10 && y > 45 && x < w - 80 && y < h - 55 && fits(x, y, radius + 10, radius * 0.61),
+      );
+    if (!slot) return;
+    const [a, b] = slot;
+    const x = a + 9 * Math.sin(time * 0.33),
+      y = b - 3.5 * Math.cos(time * 0.59);
+    if (this.table?.models) {
+      const lift = 23 + size * 0.85;
+      const [u, v] = this.world(x, y + lift * Math.sin(tilt));
+      this.piece(
+        'aurora',
+        station.x + shortestX(u - station.x),
+        v,
+        size * 2.96,
+        az + 1.84 + 0.08 * Math.sin(time * 0.5),
+        s.factions[0].color,
+        time,
+        23,
+      );
+    } else if (this.skySheet.naturalWidth) {
+      const cell = this.skySheet.naturalWidth / 4;
+      this.ctx.drawImage(
+        this.skySheet,
+        0,
+        cell * 3,
+        cell,
+        cell,
+        x - radius,
+        y - radius,
+        radius * 2,
+        radius * 2,
+      );
+    } else return;
+    this.airships.push([x, y, radius]);
+    busy.push([a, b, radius + 10, radius * 0.62]);
+  }
   destination(id, x, y, r, time) {
     if (off(x, y, this.v.w, this.v.h)) return;
     const g = this.ctx,
       chosen = id === this.data.target,
       pending = this.contested.has(id);
     if (this.data.moving && this.data.front.includes(id)) this.targets.push([id, x, y, r + 3]);
-    const color = chosen ? '#76ffde' : pending ? '#ffae72' : '#b6fff3';
+    const color = chosen ? '#76ffde' : this.survey?.id === id ? '#ffe19c' : pending ? '#ffae72' : '#b6fff3';
     g.save();
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
@@ -1031,9 +1323,85 @@ export class AtlasMap {
   }
   // Keep large armies at one capital or on one leg of a journey. The
   // roster still owns the individual units, including partial selections.
-  unitStack(units, compact = false) {
-    if (units.length < (compact ? 2 : 10)) return null;
-    const selected = this.data.moving ? new Set(this.data.moving) : null;
+  // Keep miniatures on the correct side of a border. Sample a ring of
+  // positions around each capital once, preferring land inside the country
+  // over a regular formation. A tight site gets a single flag and count.
+  // Scout a few land positions for the title-screen pieces. Around small
+  // islands the flag alone reads better than a model standing in the sea.
+  setPieces(id, cap, developed, zoom) {
+    const n = lands[id];
+    const key = [cap.x, cap.y, Number(developed), Math.round(zoom)].join();
+    const old = this.sets.get(id);
+    if (old?.key === key) return old.result;
+    const positions = [];
+    const good = (x, y) =>
+      hit.isPointInPath(paths[id], wrapX(x), y, 'evenodd') &&
+      !hit.isPointInPath(lakes, wrapX(x), y, 'evenodd');
+    const take = (start, dist, clearance) => {
+      for (const r of [dist, dist + 1.65, dist + 3.8, dist * 0.735]) {
+        for (let i = 0; i <= 12; i++) {
+          const a = start + (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 0.485;
+          const x = wrapX(cap.x + r * Math.cos(a)),
+            y = cap.y + r * Math.sin(a);
+          if (positions.some((p) => Math.hypot(shortestX(p.x - x), p.y - y) < 5)) continue;
+          if (
+            !good(x, y) ||
+            !good(x + clearance, y) ||
+            !good(x - clearance, y) ||
+            !good(x, y + clearance) ||
+            !good(x, y - clearance)
+          )
+            continue;
+          const p = { x, y };
+          positions.push(p);
+          return p;
+        }
+      }
+    };
+    const site =
+      skylineSize(n.code) && !developed
+        ? take(Math.PI + 0.18, Math.max(4.1, 27 / Math.max(1, Math.round(zoom))), 0.94)
+        : null;
+    const armor = take(0.43, 6.46, 1.38);
+    const result = { site, armor };
+    this.sets.set(id, { key, result });
+    return result;
+  }
+  postsAround(id, cap, count, spacing, developed) {
+    const key = [cap.x, cap.y, count, spacing, developed, id === this.data.selected].join();
+    const last = this.posts.get(id);
+    if (last?.key === key) return last.result;
+    const spots = [];
+    const center = lands[id];
+    const turn = Math.atan2(center.y - cap.y, shortestX(center.x - cap.x));
+    const start = developed ? (id === this.data.selected ? 2.85 : 2.14) : 1.67;
+    const good = (x, y) =>
+      hit.isPointInPath(paths[id], x, y, 'evenodd') && !hit.isPointInPath(lakes, x, y, 'evenodd');
+    const margin = spacing * 0.3;
+    for (const radius of [start, start + 0.96, start + 1.94]) {
+      for (let j = 0; j < 20 && spots.length < count; j++) {
+        const a = turn + j * 2.399963;
+        const x = wrapX(cap.x + Math.cos(a) * spacing * radius),
+          y = cap.y + Math.sin(a) * spacing * radius;
+        if (spots.some(([sx, sy]) => Math.hypot(shortestX(sx - x), sy - y) < spacing * 1.2)) continue;
+        if (
+          !good(x, y) ||
+          !good(x - margin, y) ||
+          !good(x + margin, y) ||
+          !good(x, y - margin) ||
+          !good(x, y + margin)
+        )
+          continue;
+        spots.push([x, y]);
+      }
+      if (spots.length === count) break;
+    }
+    const result = spots.length === count ? spots : null;
+    this.posts.set(id, { key, result });
+    return result;
+  }
+  unitStack(units) {
+    const selected = this.data.moving ? this.selectedUnits : null;
     return {
       count: units.length,
       country: units[0].country,
@@ -1041,37 +1409,12 @@ export class AtlasMap {
       selected: selected ? units.filter((u) => selected.has(u.id)).length : 0,
     };
   }
-  stackCount(unit, stack, x, y, busy) {
-    const g = this.ctx;
-    const label = (stack.selected && stack.selected < stack.count ? stack.selected + '/' : '') + stack.count;
-    g.save();
-    g.font = '900 12px Manrope';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const hw = Math.max(13, g.measureText(label).width / 2 + 6);
-    g.beginPath();
-    g.roundRect(x - hw, y - 9, hw * 2, 18, 7);
-    g.lineWidth = 4;
-    g.strokeStyle = '#071d2b';
-    g.stroke();
-    g.fillStyle = '#0c2230';
-    g.fill();
-    g.strokeStyle = this.data.s.factions[unit.owner].color;
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = stack.selected ? '#75ffe0' : '#fff';
-    g.fillText(label, x, y);
-    g.restore();
-    busy.push([x, y, hw + 3, 12]);
-    const markers = !unit.owner && !unit.move && !unit.transit ? this.bars : this.unitTags;
-    markers.push([unit.id, x, y, hw, stack]);
-  }
-  unitBar(unit, x, y, size, stack, busy) {
+  unitBar(unit, x, y, size) {
     const g = this.ctx,
       { s, moving } = this.data;
     const width = clamp(size * 0.68, 16, 48);
     const h = clamp(size * 0.15, 5, 8);
-    const selected = stack ? stack.selected : moving?.includes(unit.id);
+    const selected = this.selectedUnits.has(unit.id);
     g.save();
     g.beginPath();
     g.roundRect(x - width / 2, y - h / 2, width, h, 2);
@@ -1084,10 +1427,8 @@ export class AtlasMap {
     g.stroke();
     g.fillStyle = s.factions[unit.owner].color;
     g.fill();
-    if (!unit.owner)
-      this.unitTrim(x, y + h / 2 + 1, x + width / 2, y, selected, stack?.assigned ?? this.duty.has(unit.id));
+    if (!unit.owner) this.unitTrim(x, y + h / 2 + 1, x + width / 2, y, selected, this.duty.has(unit.id));
     g.restore();
-    if (stack) this.stackCount(unit, stack, x, y - size * 0.95 - 10, busy);
   }
   // Keep warnings and peaceful accession on the same scale in every
   // projection. A gold ring fills as the remaining days count down.
@@ -1225,6 +1566,7 @@ export class AtlasMap {
     const g = this.ctx,
       p = this.screen(x0, y0),
       q = this.screen(x1, y1);
+    if (width > 2) return drawArrow(g, p, q, t, color, width === 2.5);
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const mx = (p[0] + q[0]) / 2,
       my = (p[1] + q[1]) / 2 - Math.min(len * 0.18, 90);
@@ -1234,11 +1576,6 @@ export class AtlasMap {
     g.quadraticCurveTo(mx, my, ...q);
     g.setLineDash([6, 5]);
     g.lineDashOffset = -t * 12;
-    if (width > 2) {
-      g.strokeStyle = '#0b1f30df';
-      g.lineWidth = width + 2;
-      g.stroke();
-    }
     g.strokeStyle = color;
     g.lineWidth = width;
     g.shadowBlur = 3;
@@ -1246,14 +1583,40 @@ export class AtlasMap {
     g.stroke();
     g.restore();
   }
+  celebrate(ids) {
+    if (!this.isGlobe) this.arrived = { ids: ids.slice(0, 10), world: this.data.s, started: null };
+  }
+  // The campaign clock is independent of the GPU. Show all input and
+  // position changes immediately, but spare the battery on a still map.
+  needsFrame(now, last) {
+    if (this.fresh || this.dirty || this.changed || this.interacting) return true;
+    if (!this.data.motion) return false;
+    const rate = this.data.quality === 'high' ? 60 : this.data.quality === 'low' ? 20 : 30;
+    return now - last >= 1000 / rate - 1.2;
+  }
   render(time, part) {
     if (!this.loaded || !this.data) return;
+    if (this.glidePath) {
+      const now = performance.now();
+      if (!this.data.motion || now >= this.glidePath.until) this.finishTrip();
+      else {
+        Object.assign(this.v, this.glidePath.at(now));
+        this.changed = true;
+      }
+    }
+    this.fresh = false;
     const { motion, quality } = this.data,
       { scale: k, w, h } = this.v,
       g = this.ctx;
     this.unitTags = [];
     this.bars = [];
     this.facilityPins = [];
+    this.airships = [];
+    if (this.interacting && performance.now() >= this.settleAfter) {
+      this.interacting = false;
+      if (!this.isGlobe && (this.previewPaint || Math.abs(Math.log(k / this.painted)) > 0.12))
+        this.dirty = true;
+    }
     if (this.isGlobe) {
       if (this.dirty || !this.miniBase) this.paintMini();
       if (this.dirty || this.changed) this.miniView();
@@ -1264,6 +1627,22 @@ export class AtlasMap {
     const v = this.v;
     v.lift = this.table ? Math.min(6, 77 / k) : 0;
     if (!motion) time = 0;
+    if (this.railway) {
+      this.railTime ??= time;
+      this.train = ride(this.railway, motion ? time - this.railTime : 0, k);
+      if (this.following) {
+        const run = this.following;
+        run.started ??= time;
+        const { x, y } = this.train.engine;
+        this.center(x, y - 0.7, k);
+        if (motion && time - run.started < 11) this.following = run;
+      }
+    } else this.train = null;
+    if (this.arrived) {
+      this.arrived.started ??= time;
+      if (!motion || this.arrived.world !== this.data.s || time - this.arrived.started >= 1.65)
+        this.arrived = null;
+    }
     if (this.dirty || this.changed || !this.rect) {
       this.repaint(time);
       this.miniView();
@@ -1273,10 +1652,16 @@ export class AtlasMap {
     g.clearRect(0, 0, w, h);
     g.textAlign = 'center';
     const busy = [];
+    this.capLabels = new Set();
     this.groups = [];
     this.targets = [];
     this.markers = [];
     const pins = [];
+    if (!this.following && (this.data.layer !== 'Regions' || this.data.bordersOnly)) this.printTitles(busy);
+    else if (this.lastWide) {
+      this.lastWide = false;
+      this.handlers.nameMode(false);
+    }
     for (const shift of this.strips) {
       this.shift = shift;
       this.overlays(time, part, busy);
@@ -1285,6 +1670,7 @@ export class AtlasMap {
     this.pins = pins;
     this.shift = 0;
     if (this.table) this.table.render(v, time);
+    if (this.following) this.rideLabel(time);
     if (quality !== 'low' && motion && k >= 4) {
       g.save();
       g.scale(1, 0.36);
@@ -1299,6 +1685,142 @@ export class AtlasMap {
       }
       g.restore();
     }
+  }
+  rideLabel(time) {
+    const g = this.ctx,
+      v = this.v;
+    const x = v.w / 2 + this.handlers.offset(),
+      y = v.h - 111;
+    const w = Math.min(400, v.w * 0.42);
+    const stations = this.stationIds.map((id) => this.cap(id).name).join('  •  ');
+    g.save();
+    g.fillStyle = '#0e1823f0';
+    g.strokeStyle = '#c5a369';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.roundRect(x - w / 2, y - 29, w, 64, 5);
+    g.fill();
+    g.stroke();
+    g.font = '700 17px Cinzel, Georgia';
+    g.fillStyle = '#ffe5a7';
+    g.fillText('Atlas Express', x, y - 6);
+    g.font = '750 13px Manrope';
+    g.fillStyle = '#ecf4ed';
+    g.fillText(stations, x, y + 13, w - 25);
+    g.fillStyle = '#eab971';
+    g.fillRect(x - w / 2 + 5, y + 27, (w - 10) * Math.max(0, 1 - (time - this.following.started) / 11), 2.5);
+    g.restore();
+  }
+  printTitles(busy) {
+    const v = this.v,
+      { w, h, dpr, scale: k } = v;
+    const { s, selected } = this.data;
+    const wide = !!s && k < 2.85 && this.data.layer === 'Political';
+    if (wide) {
+      const owners = s.owners.map((id, i) => (s.countries[i].rebels ? -1 : id)).join();
+      if (this.domainOwners !== owners) {
+        this.domainOwners = owners;
+        if (s.owners.filter((o) => o >= 0).length >= s.factions.length + 2) {
+          this.countryAt ??= countryGrid(paths);
+          this.domains = domains(lands, s, shapes, this.countryAt);
+        } else this.domains = null;
+      }
+    }
+    const switchable = wide && !!this.domains?.size;
+    if (this.lastWide !== switchable) {
+      this.handlers.nameMode(switchable);
+      this.lastWide = switchable;
+    }
+    const key = [
+      v.x,
+      v.y,
+      w,
+      h,
+      dpr,
+      k,
+      v.az,
+      v.tilt,
+      selected,
+      this.data.layer,
+      this.data.bordersOnly,
+      this.data.countryNames,
+    ].join('|');
+    if (this.textKey !== key) {
+      this.textKey = key;
+      const sheet = this.lettering;
+      if (sheet.width !== this.top.width || sheet.height !== this.top.height) {
+        sheet.width = this.top.width;
+        sheet.height = this.top.height;
+      }
+      const g = sheet.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const sorted = [lands[selected], ...order.filter((n) => n.id !== selected)];
+      const labels = [];
+      for (const shift of this.strips) {
+        this.shift = shift;
+        const avoid = [];
+        for (const n of sorted) {
+          const { id } = n;
+          const active = id === selected;
+          const home = s?.factions[s.owners[id]]?.home === id;
+          const cap = this.cap(id);
+          if (!active && (!home || k < 2.5) && k < 10) continue;
+          const [x, y] = this.screen(cap.x, cap.y);
+          if (off(x, y, w, h, 112)) continue;
+          const city =
+            k >= (active ? 4.6 : 10) && (shapes[id].size * k > 94 || active || !!s?.factions[s.owners[id]]);
+          const width = city ? cityWidth(k, active, shapes[id].size * k) : 0;
+          const pinH = width * 0.65;
+          if (active && city && !this.data.bordersOnly) {
+            const { site, armor } = this.setPieces(id, cap, (s?.countries[id].built.length ?? 0) >= 3, k);
+            if (site) {
+              const px = clamp(width * 1.48, 34, 120);
+              const [cx, cy] = this.screen(site.x, site.y);
+              avoid.push([cx, cy - px * 0.35, px * 0.43, px * 0.55]);
+            }
+            if (armor && !s) {
+              const [a, b] = this.screen(armor.x, armor.y);
+              avoid.push([a, b - 4, Math.min(2 * k, 35), Math.min(1.48 * k, 30)]);
+            }
+          }
+          if (city && s)
+            for (let i = 0; i < s.countries[id].built.length; i++) {
+              const angle = (i * Math.PI) / 3 + 0.2;
+              const [a, b] = this.screen(
+                cap.x + (Math.cos(angle) * width * 1.23) / k,
+                cap.y + (Math.sin(angle) * width * 1.23) / k,
+              );
+              const dist = width * (this.observatory === id ? 0.63 : 0.43);
+              avoid.push([a, b - width * 0.18, dist, dist]);
+            }
+          const fw = active ? (k < 3 ? 22 : 31) : 20;
+          if (active || home || k > 23)
+            avoid.push([x + fw / 2, y - pinH - fw * 0.34 - 6, fw / 2 + 3, fw * 0.34 + 9]);
+          if (city) avoid.push([x, y - pinH * 0.35, pinH * 0.88, pinH * 0.61]);
+          if (
+            active &&
+            k >= 3.45 &&
+            !this.data.bordersOnly &&
+            !['Buildings', 'Defense'].includes(this.data.layer)
+          )
+            avoid.push([x, y + 12, cap.name.length * 3.6 + 6, 10]);
+        }
+        countryLabels(
+          this,
+          sorted,
+          shapes,
+          labels,
+          avoid,
+          g,
+          wide && !this.data.countryNames ? this.domains : null,
+        );
+      }
+      this.textBoxes = labels;
+      this.shift = 0;
+    }
+    this.ctx.drawImage(this.lettering, 0, 0, w, h);
+    busy.push(...this.textBoxes);
   }
   overlays(time, part, busy) {
     const { s, selected, layer, moving } = this.data,
@@ -1319,15 +1841,28 @@ export class AtlasMap {
       g.fillText(text, x, y);
     };
 
-    if (!bordersOnly && k >= 7 && !regions)
+    if (!bordersOnly && k >= 16 && !regions)
       for (const [u, b, a] of this.groves) {
         if (off(...this.screen(u, b), w, h)) continue;
         const high = this.height(u, b) > v.lift * 0.19 && v.lift;
         this.piece(high ? 'rock' : 'tree', u, b, clamp(k * 1.12, 8, 22), a, '');
         if (!high) this.piece('tree', u + 0.48, b + 0.38, clamp(k * 0.88, 7, 16), a + 1, '');
       }
+    if (this.arrived)
+      for (const id of this.arrived.ids) {
+        if (this.data.s.owners[id] === 0)
+          claimGlow(this, id, paths[id], shapes[id].size, (time - this.arrived.started) / 1.65);
+      }
+    if (this.train && !bordersOnly && !regions && !moving && k > 3) {
+      locomotive(this, this.train, this.data.motion ? time - this.railTime : 0);
+      for (const p of [this.train.engine, this.train.car]) {
+        const [x, y] = this.screen(p.x, p.y);
+        const r = this.train.size * k;
+        busy.push([x, y - r * 0.23, r * 0.6, r * 0.5]);
+      }
+    }
     const ordered = [lands[selected], ...order.filter((n) => n.id !== selected)];
-    // Large labels take priority. Capital pins keep microstates selectable.
+    // Capital pins keep microstates selectable without covering the atlas.
     for (const n of ordered) {
       const id = n.id,
         cap = this.cap(id),
@@ -1337,11 +1872,35 @@ export class AtlasMap {
         owner = s?.factions[s.owners[id]],
         big = active || owner;
       if (off(x, y, w, h, 120)) continue;
-      const px = clamp(k * 3.1, 17, active ? 125 : 86) * (active ? 1.38 : 1);
-      if (!regions && k >= 4 && (size > 94 || big)) {
+      const px = cityWidth(k, active, size);
+      if (
+        this.following &&
+        [this.train.engine, this.train.car].some((p) => {
+          const [a, b] = this.screen(p.x, p.y);
+          return Math.hypot(a - x, b - y) < px * 1.61;
+        })
+      )
+        continue;
+      if (!regions && k >= (active ? 4.6 : 10) && (size > 94 || big)) {
         const tint = owner?.color || this.color(n);
         this.piece('city', cap.x, cap.y, px, -0.55 + az, tint);
-        if (active && k > 7 && !this.data.s?.countries[id].built.length)
+        busy.push([x, y - px * 0.2, 0.47 * px, 0.39 * px]);
+        const { site, armor } = active
+          ? this.setPieces(id, cap, (s?.countries[id].built.length ?? 0) >= 3, k)
+          : {};
+        if (site && this.table?.models && !bordersOnly) {
+          const width = clamp(px * 1.48, 34, 120);
+          const { x: u, y: d } = site;
+          this.piece('site/' + n.code, u, d, width, az, '');
+          const [a, b] = this.screen(u, d);
+          busy.push([a, b - width * 0.34, width * 0.48, width * 0.55]);
+        } else if (
+          active &&
+          k > 13 &&
+          size > 175 &&
+          !skylineSize(n.code) &&
+          !this.data.s?.countries[id].built.length
+        )
           this.piece(
             'landmark',
             cap.x - (px * 0.65) / k,
@@ -1353,6 +1912,35 @@ export class AtlasMap {
         const built = s?.countries[id].built || [];
         built.forEach((key, i) => {
           const r = (i * Math.PI) / 3 + 0.2;
+          if (key === 'university' && this.observatory === id && !bordersOnly) {
+            const u = cap.x + (Math.cos(r) * px * 1.43) / k,
+              d = cap.y + (Math.sin(r) * px * 1.43) / k;
+            const [cx, cy] = this.screen(u, d);
+            busy.push([cx, cy - 0.31 * px, px * 0.73, px * 0.6]);
+            if (this.table?.models)
+              this.piece('observatory', u, d, px * 1.17, az + 0.17 * Math.sin(time * 0.29) - 0.35, tint);
+            else if (this.prizeSheet.naturalWidth) {
+              const img = this.prizeSheet,
+                [a, b] = this.screen(u, d);
+              g.drawImage(
+                img,
+                img.width / 2,
+                0,
+                img.width / 2,
+                img.height,
+                a - px,
+                b - px * 0.93,
+                px * 2,
+                px * 1.25,
+              );
+            }
+            return;
+          }
+          const [cx, cy] = this.screen(
+            cap.x + (Math.cos(r) * px * 1.23) / k,
+            cap.y + (Math.sin(r) * px * 1.23) / k,
+          );
+          busy.push([cx, cy - px * 0.18, px * 0.43, px * 0.37]);
           this.piece(
             key === 'harbor' ? 'port' : key,
             cap.x + (Math.cos(r) * px * 1.23) / k,
@@ -1388,7 +1976,7 @@ export class AtlasMap {
             tint,
           );
         }
-        if (s && owner && k >= 9) {
+        if (s && owner && k >= 12) {
           // A few amber lights on city windows and an animated beacon.
           g.save();
           g.fillStyle = '#ffdf82';
@@ -1399,22 +1987,23 @@ export class AtlasMap {
           g.restore();
         }
         if (!s && active) {
-          this.piece('tank', cap.x + 6, cap.y + 3, clamp(4 * k, 27, 68), az + 0.87, '#c6a254');
-          this.piece(
-            'jet',
-            cap.x - 6 + Math.sin(time * 0.27) * 2,
-            cap.y + 6 + Math.cos(time * 0.27),
-            clamp(4.7 * k, 28, 79),
-            az + 1.33 + Math.sin(time * 0.27) * 0.1,
-            tint,
-            0,
-            26,
-          );
+          if (armor) this.piece('tank', armor.x, armor.y, clamp(4 * k, 27, 68), az + 0.87, '#c6a254');
+          if (size > 116)
+            this.piece(
+              'jet',
+              cap.x - (skylineSize(n.code) ? 10 : 6) + Math.sin(time * 0.27) * 2,
+              cap.y + 6 + Math.cos(time * 0.27),
+              clamp(4.7 * k, 28, 79),
+              az + 1.33 + Math.sin(time * 0.27) * 0.1,
+              tint,
+              0,
+              26,
+            );
         }
       }
-      if (bordersOnly && !active && owner?.home !== id) continue;
+      if ((bordersOnly && !active && owner?.home !== id) || (k < 2.5 && !active && !moving)) continue;
       const flag = active || owner?.home === id || (k > 23 && size > 60);
-      const pinH = !regions && k >= 4 && (size > 94 || big) ? px * 0.65 : 0;
+      const pinH = !regions && k >= (active ? 4.6 : 10) && (size > 94 || big) ? px * 0.65 : 0;
       const ty = y - pinH;
       if (
         (!active && !big && (k < 4 || (size < 23 && k < 10))) ||
@@ -1422,7 +2011,7 @@ export class AtlasMap {
       )
         continue;
       if (flag) {
-        const fw = active ? 35 : 23,
+        const fw = active ? (k < 3 ? 22 : 31) : 20,
           fh = fw * 0.67;
         g.save();
         g.shadowColor = '#081929';
@@ -1450,53 +2039,117 @@ export class AtlasMap {
         g.stroke();
       }
       this.markers.push([id, x - 8, y - 9, x + 8, y + 9]);
-      if (!bordersOnly && (active || size > 135 || k > 15) && k >= 3) {
+      if (!bordersOnly && (active || size > 135 || k > 15) && k >= 3.45) {
         const tw = cap.name.length * 3.6 + 6;
         if (active || fits(x, y + 12, tw, 9)) {
           write(cap.name, x, y + 16, '750 12px Manrope', '#fff9dc');
+          this.capLabels.add(id);
           busy.push([x, y + 12, tw, 10]);
         }
       }
     }
+    if (this.following) {
+      this.pins = [];
+      return;
+    }
     if (s) {
-      const bars = [];
-      for (const units of groupUnits(s.units)) {
+      const bars = [],
+        badges = [];
+      if (this.data.trip) {
+        for (const [key, [from, to]] of this.data.trip.next)
+          if (!this.data.trip.legs.has(key)) this.trail(this.cap(from), this.cap(to), '#ffdea2', time);
+      }
+      for (const units of this.lines) {
         const { country, move: m } = units[0],
           a = this.cap(country);
         const sz = clamp(k * 2.9, 24, 132);
+        let arcPoint;
         let x = a.x,
           y = a.y,
           rot = 0.66 + az;
         if (m) {
           const b = this.cap(m.to);
           const t = clamp((s.day + part - m.start) / (m.end - m.start), 0, 1);
-          x = wrapX(x + shortestX(b.x - x) * t);
-          y += (b.y - y) * t;
-          rot = Math.atan2(shortestX(b.x - a.x), b.y - a.y);
+          const q = this.screen(a.x + shortestX(b.x - a.x), b.y);
+          const path = routeArc(this.screen(a.x, a.y), q);
+          arcPoint = (off) => this.world(...path.point(t, off));
+          [x, y] = arcPoint(0);
+          const [x1, y1] = this.world(...path.point(t + 0.01));
+          rot = Math.atan2(shortestX(x1 - x), y1 - y);
           this.trail(a, b, s.factions[units[0].owner].color, time, 3);
         }
-        const stack = this.unitStack(units, k < 3 && !m && units[0].owner > 0);
-        const n = stack ? 1 : units.length;
+        if (k < 2.5 && !m && !moving && layer === 'Political' && country !== selected) continue;
+        const city = s.countries[country];
+        const posts =
+          !m && k >= 10 && units.length < 8 && !off(...this.screen(x, y), w, h, sz * 4)
+            ? this.postsAround(
+                country,
+                a,
+                units.length,
+                sz / k,
+                city.built.length || this.construction[country],
+              )
+            : null;
+        if (!posts) {
+          const [cx, cy] = this.screen(x, y);
+          if (off(cx, cy, w, h)) continue;
+          const count = units.length;
+          const lift = m ? (k > 6 ? 36 : 26) : country === selected ? 40 : 27;
+          const space = (count > 999 ? 42 : 32) + (m ? 14 : 0);
+          const offsets = m
+            ? [
+                [0, lift],
+                [0, -lift],
+                [space + 7, 0],
+                [-space - 7, 0],
+              ]
+            : [
+                [0, lift],
+                [-space - 15, 12],
+                [space + 14, 16],
+                [-space - 12, -26],
+                [0, -lift - 27],
+                [space + 18, -29],
+              ];
+          const [dx, dy] = offsets.find(([dx, dy]) => fits(cx + dx, cy + dy, space, 15)) || offsets[0];
+          if (k > 6 && m) {
+            const tint = s.factions[units[0].owner].color;
+            const single = k < 10 || this.data.quality === 'low';
+            // One of each traveling type, even with hundreds in a column.
+            const types = single ? [units[0].type] : [...new Set(units.map((u) => u.type))];
+            const width = clamp(sz, 22, types.length > 2 ? 32 : 44);
+            for (let i = 0; i < types.length; i++) {
+              const type = types[i];
+              const [u, v] = arcPoint((i - (types.length - 1) * 0.5) * width * 0.81);
+              this.piece(
+                type === 'infantry' ? 'soldier' : type,
+                u,
+                v,
+                width,
+                rot,
+                tint,
+                time * 5,
+                type === 'jet' ? 14 : 0,
+              );
+            }
+          }
+          const [u] = units;
+          badges.push([
+            this,
+            u,
+            this.unitStack(units),
+            cx + dx,
+            cy + dy,
+            busy,
+            flags[s.factions[u.owner].home],
+          ]);
+          busy.push([cx + dx, cy + dy, space, 16]);
+          continue;
+        }
+        const n = units.length;
         for (let i = 0; i < n; i++) {
           const u = units[i];
-          let ux = x,
-            uy = y;
-          if (m) {
-            // Space groups crossing together perpendicular to the route.
-            const [dx, dy] = unitSlot(i, n, (0.86 * sz) / k);
-            ux = wrapX(x + dx * Math.cos(rot) + dy * Math.sin(rot));
-            uy = y - dx * Math.sin(rot) + dy * Math.cos(rot);
-          } else {
-            const city = s.countries[u.country];
-            const developed = city.built.length || this.construction[u.country];
-            const radius = (developed ? (u.country === selected ? 3.05 : 2.18) : 1.87) + Math.floor(i / 6);
-            const center = lands[u.country];
-            const angle = stack
-              ? Math.atan2(center.y - a.y, shortestX(center.x - a.x))
-              : (i * Math.PI) / 3 + 0.68;
-            ux += (Math.cos(angle) * sz * radius) / k;
-            uy += (Math.sin(angle) * sz * radius) / k;
-          }
+          const [ux, uy] = posts[i];
           this.piece(
             u.type === 'infantry' ? 'soldier' : u.type,
             ux,
@@ -1504,7 +2157,7 @@ export class AtlasMap {
             sz,
             rot,
             s.factions[u.owner].color,
-            m ? time * 5 : 0,
+            0,
             u.type === 'jet' ? 23 : 0,
           );
           const [a1, baseY] = this.screen(ux, uy);
@@ -1513,15 +2166,11 @@ export class AtlasMap {
             const by = b1 + sz * (u.type === 'infantry' ? 0.16 : 0.33);
             const body = [u.id, a1, b1 - sz * 0.23, Math.max(14, sz * 0.48)];
             const tag = [u.id, a1, by, clamp(sz * 0.36, 10, 24)];
-            if (stack) {
-              body.push(stack);
-              tag.push(stack);
-            }
             if (!u.owner && !m && !u.transit) {
               this.groups.push(body);
               this.bars.push(tag);
             } else this.unitTags.push(body, tag);
-            bars.push([u, a1, by, sz, stack, busy]);
+            bars.push([u, a1, by, sz]);
             busy.push([a1, b1 - sz * 0.14, sz * 0.49, sz * 0.64 + 6]);
             if (!m && !this.data.moving)
               this.markers.push([u.country, a1 - sz / 2, b1 - sz * 0.8, a1 + sz / 2, b1 + sz * 0.25]);
@@ -1531,16 +2180,20 @@ export class AtlasMap {
       if (this.order?.ok)
         for (const [from, to] of this.order.paths)
           this.trail(this.cap(from), this.cap(to), '#72ffde', time, 2.5);
+      else if (this.survey)
+        for (const [from, to] of this.survey.paths)
+          this.trail(this.cap(from), this.cap(to), '#ffe19c', time, 2);
       for (const id of this.destinationIds()) {
         const b = this.cap(id),
           [x, y] = this.screen(b.x, b.y);
         this.destination(id, x, y, clamp(k * 1.35, 8, 19), time);
       }
       for (const bar of bars) this.unitBar(...bar);
+      for (const badge of badges) armyBadge(...badge);
       this.borderBadges((p) => this.screen(p.x, p.y), busy, fits);
     }
     const base = lands[selected];
-    if (!bordersOnly && !moving && !regions && k >= 2)
+    if (!bordersOnly && !moving && !regions && k >= 2 && !this.contested.has(selected))
       for (const n of s?.countries[selected].built.includes('harbor')
         ? S.harborRoutes(selected)
         : base.seaNeighbors) {
@@ -1562,38 +2215,40 @@ export class AtlasMap {
             );
         }
       }
+    if (layer === 'Political' && !bordersOnly && !moving) this.drawAirship(time, busy, fits);
     const named = drawFacilities(this, (cap) => this.screen(cap.x, cap.y), busy, fits, flags);
     if (layer === 'Regions') paintNames(this, write, fits, busy);
-    for (const n of ordered) {
-      if ((regions && k >= 7) || named.has(n.id)) continue;
-      const id = n.id,
-        size = shapes[id].size * k,
-        active = id === selected,
-        [x, y] = this.screen(n.x, n.y);
-      if (off(x, y, w, h, 65) || (size < 44 && !active)) continue;
-      const text = this.name(id).toUpperCase(),
-        font = clamp(size * 0.089, 11, active ? 22 : 18);
-      const tw = font * text.length * 0.39 + 4;
-      if (!active && tw * 1.3 > size) continue;
-      for (const d of [0, font * 1.45, -font * 1.45, font * 2.9, -font * 2.9]) {
-        const mid = y + d;
-        if (!fits(x, mid, tw, font * 0.72)) continue;
-        g.letterSpacing = font * 0.105 + 'px';
-        write(
-          text,
-          x,
-          mid + font * 0.34,
-          '700 ' + font + 'px Cinzel, Georgia',
-          active ? '#ffecaf' : '#fff9e3',
-          '#102331bc',
-          3.5,
-        );
-        g.letterSpacing = '0px';
-        busy.push([x, mid, tw, font * 0.7]);
-        this.markers.push([id, x - tw, mid - font * 0.65, x + tw, mid + font * 0.65]);
-        break;
+    if (regions && k < 7)
+      for (const n of ordered) {
+        if ((regions && k >= 7) || named.has(n.id)) continue;
+        const id = n.id,
+          size = shapes[id].size * k,
+          active = id === selected,
+          [x, y] = this.screen(n.x, n.y);
+        if (off(x, y, w, h, 65) || (size < 44 && !active)) continue;
+        const text = this.name(id).toUpperCase(),
+          font = clamp(size * 0.089, 11, active ? 22 : 18);
+        const tw = font * text.length * 0.39 + 4;
+        if (!active && tw * 1.3 > size) continue;
+        for (const d of [0, font * 1.45, -font * 1.45, font * 2.9, -font * 2.9]) {
+          const mid = y + d;
+          if (!fits(x, mid, tw, font * 0.72)) continue;
+          g.letterSpacing = font * 0.105 + 'px';
+          write(
+            text,
+            x,
+            mid + font * 0.34,
+            '700 ' + font + 'px Cinzel, Georgia',
+            active ? '#ffecaf' : '#fff9e3',
+            '#102331bc',
+            3.5,
+          );
+          g.letterSpacing = '0px';
+          busy.push([x, mid, tw, font * 0.7]);
+          this.markers.push([id, x - tw, mid - font * 0.65, x + tw, mid + font * 0.65]);
+          break;
+        }
       }
-    }
     if (layer !== 'Regions') paintNames(this, write, fits, busy);
     if (bordersOnly) return;
     for (const [name, u, b] of waters) {

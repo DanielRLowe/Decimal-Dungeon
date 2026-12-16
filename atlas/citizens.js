@@ -53,6 +53,7 @@ export function citizenUI({
   resume,
   render,
   locked,
+  recordBattle,
 }) {
   let cleanup = null;
   function stop() {
@@ -349,9 +350,14 @@ export function citizenUI({
         return;
       }
       case 'fightRebels': {
-        const r = C.fight(s, id);
-        if (accept(r, 'Reconquered ' + name(id) + ' · ' + r.lost + ' lost · Happiness restored to 50%.'))
+        let replay;
+        const r = C.fight(s, id, (event) => {
+          replay = recordBattle(event);
+        });
+        if (accept(r, 'Reconquered ' + name(id) + ' · ' + r.lost + ' lost · Happiness restored to 50%.')) {
           sound(660);
+          replay?.();
+        }
       }
     }
   }

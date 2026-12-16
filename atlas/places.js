@@ -116,9 +116,9 @@ export function paintNames(map, draw, fits, busy) {
       area = p.kind === 'region',
       featured = p === knox;
     if (!active && !featured) {
-      if (area && k < (atlas ? 5 : 12)) continue;
-      if (!area && (p.rank > Math.floor(k / (atlas ? 2.8 : 4.5)) || (!atlas && k < 10))) continue;
-      if (!area && p.name === map.cap(p.country).name && k < 30) continue;
+      if (area && k < (atlas ? 5 : 22)) continue;
+      if (!area && (p.rank > Math.floor(k / (atlas ? 2.8 : 6.5)) || (!atlas && k < 13))) continue;
+      if (!area && p.name === map.cap(p.country).name && (k < 30 || map.capLabels?.has(p.country))) continue;
     }
     const [x, y] = map.screen(p.x, p.y);
     if (x < 0 || x > w || y < 0 || y > h) continue;

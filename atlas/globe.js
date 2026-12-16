@@ -1,11 +1,12 @@
 import * as T from 'three';
-import { globeScreen, shortestX, groupUnits, unitSlot } from './projections.mjs';
+import { armyBadge } from './fronts.js';
+import { globeScreen, shortestX, unitSlot } from './projections.mjs';
 import { paintPlaces } from './places.js';
 import { drawFacilities } from './facility-markers.js';
 
 const tau = Math.PI * 2;
 const canvas = () => document.createElement('canvas');
-const sky = '#071623';
+const sky = '#060e1f';
 const star = (n) => Math.abs(Math.sin(n * 8.916 + 0.53) * 753.976) % 1;
 const clamp = (n, l, h) => Math.max(l, Math.min(h, n));
 
@@ -19,32 +20,82 @@ function sphere(texture) {
   const mesh = new T.Mesh(
     new T.SphereGeometry(1, 192, 128, -Math.PI / 2),
     new T.ShaderMaterial({
-      uniforms: { atlas: { value: texture } },
+      uniforms: { atlas: { value: texture }, relief: { value: null }, clarity: { value: 1 } },
       vertexShader: `
         varying vec2 pos;
-        varying vec3 here;
+        varying vec3 here, planet;
         void main(){
           pos=uv;
           here=normalMatrix*normal;
+          planet=normal;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader: `
         uniform sampler2D atlas;
+        uniform sampler2D relief;
+        uniform float clarity;
         varying vec2 pos;
-        varying vec3 here;
+        varying vec3 here, planet;
+        float hash(vec2 p){
+          vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
+          q+=dot(q,q.yzx+19.19);
+          return fract((q.x+q.y)*q.z);
+        }
+        float vapor(vec2 p){
+          vec2 i=floor(p),u=fract(p);
+          u=u*u*(3.-2.*u);
+          return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),
+                     mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
+        }
         void main(){
           vec3 n=normalize(here);
           vec3 paint=texture2D(atlas,pos).rgb;
-          float light=dot(n,vec3(-.36,.55,.75));
+          vec3 sun=normalize(vec3(-.48,.59,.67));
+          float light=dot(n,sun);
+          float day=smoothstep(-.48,.54,light);
           float edge=1.-clamp(n.z,0.,1.);
-          float glow=.42*pow(edge,3.5)+.30*pow(edge,15.);
-          vec3 color=paint*(.69+.46*light)+glow*vec3(.45,.84,1.);
+          // Reuse the table's relief. Its 152 degrees of latitude sit
+          // between 67 S and 85 N in the full sphere texture.
+          vec2 uv=vec2(pos.x,(180.*pos.y-23.)/152.);
+          vec3 photo=texture2D(relief,uv).rgb;
+          vec3 local=texture2D(relief,uv,2.).rgb;
+          vec3 rgb=vec3(.30,.59,.11);
+          float detail=clamp(dot(photo-local,rgb),-.2,.2);
+          float sea=1.-smoothstep(.44,.57,dot(local,rgb));
+          float reach=smoothstep(0.,.047,min(uv.y,1.-uv.y));
+          vec3 wash=texture2D(atlas,pos,3.5).rgb;
+          float ink=clamp(length(wash-paint),0.,.22);
+          paint*=1.+reach*(1.72*detail+(dot(photo,rgb)-mix(.39,.72,1.-sea))*.54-ink*.68);
+          paint+=.21*reach*detail;
+          // The eye catches a narrow sun path on water and the cool,
+          // translucent edge on the unlit side of the sphere.
+          float glint=pow(max(dot(n,normalize(sun+vec3(0.,0.,1.))),0.),39.);
+          paint+=sea*reach*glint*vec3(.27,.26,.19);
+          vec2 p=uv*vec2(38.,32.);
+          p+=vec2(2.6*vapor(p*.31),.9*vapor(p*.56));
+          float wisps=.51*vapor(p)+.25*vapor(p*2.5)+.15*vapor(p*6.4)+.09*vapor(p*18.);
+          float cloud=smoothstep(.57,.86,wisps)*reach*clarity*smoothstep(.0,.04,min(pos.x,1.-pos.x));
+          paint=mix(paint,vec3(.93,.95,1.),cloud*(.055+.33*sea));
+          // Close the cropped geodata with subtle sea ice. Sample the
+          // sphere's xz plane so the frost has no seam at the meridian.
+          vec2 polar=planet.xz;
+          float floes=.62*vapor(polar*25.)+.25*vapor(polar*84.)+.13*vapor(polar*240.);
+          float frost=smoothstep(.906,.992,pos.y+.057*(floes-.51));
+          paint=mix(paint,vec3(.57,.72,.84)+.26*floes,.88*frost);
+          paint+=smoothstep(.36,.51,abs(pos.y-.5))*(floes-.48)*.12;
+          vec3 color=paint*(.49+.49*day+.17*light);
+          color+=vec3(.018,.043,.10)*(1.-day);
+          color+=vec3(.16,.42,.78)*pow(edge,2.75)*(.46+.42*day);
+          color+=vec3(.6,.83,1.)*pow(edge,13.)*(.47+.42*day);
           gl_FragColor=vec4(color,1.);
         }`,
     }),
   );
   scene.add(mesh);
-  return (renderer, { w, h }, { cx, cy, r, lat, lon }) => {
+  return (table, { w, h }, { cx, cy, r, lat, lon }, clear) => {
+    const { renderer } = table;
+    mesh.material.uniforms.relief.value = table.uniforms.cover.value;
+    mesh.material.uniforms.clarity.value = clear ? 0 : 1;
     Object.assign(camera, { left: -cx / r, right: (w - cx) / r, top: cy / r, bottom: (cy - h) / r });
     camera.updateProjectionMatrix();
     mesh.rotation.set(lat, -lon, 0, 'XYZ');
@@ -95,16 +146,19 @@ export class Globe {
     const g = p.getContext('2d');
     const top = (p.height * 5) / 180,
       h = (p.height * 152) / 180;
-    g.fillStyle = '#103557';
+    const polar = terrain ? '#739fc4' : '#314f75';
+    g.fillStyle = polar;
     g.fillRect(0, 0, width, p.height);
-    g.globalAlpha = 0.34;
+    g.fillStyle = '#071732';
+    g.fillRect(0, top, width, h);
+    g.globalAlpha = terrain ? 0.92 : 0.51;
     g.drawImage(earth, 0, top, width, h);
     g.globalAlpha = 1;
     // Blend the cropped relief into polar water, avoiding a hard latitude seam.
     for (const y of [top, top + h]) {
       const fade = g.createLinearGradient(0, y, 0, y + (y === top ? 1 : -1) * p.height * 0.05);
-      fade.addColorStop(0, '#103557');
-      fade.addColorStop(1, '#10355700');
+      fade.addColorStop(0, polar);
+      fade.addColorStop(1, polar + '00');
       g.fillStyle = fade;
       g.fillRect(0, y - 1, width, 2);
       g.fillRect(0, y, width, (y === top ? 1 : -1) * p.height * 0.05);
@@ -117,17 +171,12 @@ export class Globe {
     g.fillStyle = '#99aa91';
     g.fill(other, 'evenodd');
     // Keep natural relief legible underneath political colors.
-    g.globalAlpha = terrain ? 0.1 : 0.83;
+    g.globalAlpha = terrain ? 0.1 : 0.82;
     for (const n of lands) {
       g.fillStyle = map.color(n);
       g.fill(paths[n.id], 'evenodd');
     }
     g.globalAlpha = 1;
-    if (terrain) {
-      g.globalAlpha = 0.77;
-      g.drawImage(earth, 0, 0, 1000, 540);
-      g.globalAlpha = 1;
-    }
     if (layer === 'Regions') paintPlaces(g, lands, paths, [0, 0, 1000, 540], 6, map.data);
     g.lineWidth = 0.43;
     g.strokeStyle = '#193247bb';
@@ -137,7 +186,7 @@ export class Globe {
     g.restore();
     if (map.data.bordersOnly || layer === 'Defense' || layer === 'Buildings') return;
     g.lineWidth = width / 3300;
-    g.strokeStyle = '#e7ffff24';
+    g.strokeStyle = '#c4e5f81d';
     g.beginPath();
     for (let i = 1; i < 24; i++) {
       g.moveTo((width * i) / 24, 0);
@@ -246,14 +295,36 @@ export class Globe {
     if (map.dirty) this.repaint(map);
     const key = [cx, cy, r, view.x, view.y].join();
     if (map.dirty || map.changed || this.last !== key) {
-      if (map.table) this.drawSphere(map.table.renderer, map.v, view);
+      if (map.table)
+        this.drawSphere(
+          map.table,
+          map.v,
+          view,
+          map.data.bordersOnly || !['Political', 'Terrain'].includes(map.data.layer),
+        );
       else this.software(map, view);
       this.last = key;
     }
     g.clearRect(0, 0, w, h);
     g.save();
     // Star field and the thin atmosphere sit outside the projected limb.
-    for (let i = 0; i < 360; i++) {
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, w, h);
+    g.arc(cx, cy, r, 0, tau);
+    g.clip('evenodd');
+    const sunX = cx - r * 0.8,
+      sunY = cy - r * 0.6;
+    const dawn = g.createRadialGradient(sunX, sunY, 1, sunX, sunY, r * 1.63);
+    dawn.addColorStop(0, '#fff1cdd4');
+    dawn.addColorStop(0.038, '#f6e3bb73');
+    dawn.addColorStop(0.16, '#7db0db54');
+    dawn.addColorStop(0.66, '#38457321');
+    dawn.addColorStop(1, '#2f416300');
+    g.fillStyle = dawn;
+    g.fillRect(0, 0, w, h);
+    g.restore();
+    for (let i = 0; i < 480; i++) {
       const x = star(i) * w,
         y = star(i + 801) * h;
       if ((x - cx) ** 2 + (y - cy) ** 2 < (r + 3) ** 2) continue;
@@ -261,7 +332,7 @@ export class Globe {
       g.fillStyle = i % 8 ? '#aacdef76' : '#f4efdcbd';
       g.fillRect(x, y, size, size);
     }
-    const halo = g.createRadialGradient(cx, cy, r - 1, cx, cy, r + Math.min(92, r * 0.22));
+    const halo = g.createRadialGradient(cx, cy, r - 1, cx, cy, r + Math.min(112, r * 0.31));
     halo.addColorStop(0, '#72d2ff70');
     halo.addColorStop(0.15, '#53b2ea37');
     halo.addColorStop(1, '#2d9ded00');
@@ -337,12 +408,16 @@ export class Globe {
       if (!map.data.bordersOnly && !map.data.moving && s.countries[selected].built.includes('harbor'))
         for (const to of AtlasStrategy.harborRoutes(selected)) link(selected, to, '#c4ecf3aa');
       if (map.order?.ok) for (const [a, b] of map.order.paths) link(a, b);
+      else if (map.survey) for (const [a, b] of map.survey.paths) link(a, b, '#ffe19c');
+      if (map.data.trip)
+        for (const [key, [a, b]] of map.data.trip.next)
+          if (!map.data.trip.legs.has(key)) link(a, b, '#ffdea2');
       for (const id of map.destinationIds()) {
         const pt = project(map.cap(id));
         if (visible(pt)) map.destination(id, pt[0], pt[1], clamp(view.r / 37, 7, 14), time);
       }
       const columns = [];
-      for (const units of groupUnits(s.units)) {
+      for (const units of map.lines) {
         const u = units[0],
           m = u.move;
         const point = m
@@ -468,15 +543,14 @@ export class Globe {
     const { s, moving } = map.data;
     const own = u.owner === 0,
       color = s.factions[u.owner].color;
-    const compact = !own && !u.move && view.r < 580;
-    const stack = map.unitStack(units);
-    const n = compact || stack ? 1 : units.length;
+    const compact = view.r < 575 || units.length > 7;
+    const n = compact ? 1 : units.length;
     const size = own ? clamp(16 + (view.r - 300) / 135, 16, 22) : 11;
     const radius = (u.move ? 0.87 : 1) * size;
     const gap = radius * 2 + 5,
       cols = Math.min(6, Math.max(4, Math.ceil(Math.sqrt(n))));
-    const hw = stack ? 26 : (gap * Math.min(cols, n)) / 2,
-      hh = (gap * Math.ceil(n / cols)) / 2 + (stack ? 12 : 0);
+    const hw = compact ? (u.move ? 43 : 32) : (gap * Math.min(cols, n)) / 2,
+      hh = compact ? 16 : (gap * Math.ceil(n / cols)) / 2;
     const below = hh + 10,
       side = hw + 14;
     // Keep a stack together while moving it clear of the active nameplate,
@@ -518,13 +592,17 @@ export class Globe {
       g.strokeStyle = color;
       g.stroke();
     }
+    if (compact) {
+      armyBadge(map, u, map.unitStack(units), x + dx, y + dy, busy, this.art.flags[s.factions[u.owner].home]);
+      return;
+    }
     busy.push([x + dx, y + dy, hw + 2, hh + (own ? 6 : 2)]);
     for (let i = 0; i < n; i++) {
       const unit = units[i],
-        selected = stack ? stack.selected : moving?.includes(unit.id);
+        selected = map.selectedUnits.has(unit.id);
       const [ox, oy] = unitSlot(i, n, gap, cols);
       const tx = x + dx + ox,
-        ty = y + dy + oy + (stack ? 12 : 0);
+        ty = y + dy + oy;
       g.save();
       g.beginPath();
       g.arc(tx, ty, radius, 0, tau);
@@ -553,24 +631,10 @@ export class Globe {
           tx + 0.72 * radius,
           ty - 0.72 * radius,
           selected,
-          stack?.assigned ?? map.duty.has(unit.id),
+          map.duty.has(unit.id),
         );
-      } else if (!stack && compact && units.length > 1) {
-        const bx = tx + 0.7 * radius,
-          by = ty - 0.69 * radius;
-        g.beginPath();
-        g.arc(bx, by, 7, 0, tau);
-        g.fillStyle = '#ffe9aa';
-        g.fill();
-        g.fillStyle = '#092433';
-        g.font = '900 10px Manrope';
-        g.fillText(String(units.length), bx, by);
       }
       const marker = [unit.id, tx, ty, radius + 2];
-      if (stack) {
-        marker.push(stack);
-        map.stackCount(unit, stack, tx, ty - radius - 12, busy);
-      }
       if (own && !unit.move && !unit.transit) map.groups.push(marker);
       else {
         map.unitTags.push(marker);

@@ -5,15 +5,23 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const require = createRequire(import.meta.url);
+// This file belongs on the parent's computer. Never include it in the game
+// folder, resolve it from a URL, or allow a save file to change this choice.
+const parent = JSON.parse(fs.readFileSync('Atlas-Parent.json', 'utf8'));
+if (typeof parent.mathEnabled !== 'boolean')
+  throw Error('Atlas-Parent.json needs "mathEnabled" set to true or false.');
 const ui = 'web/atlas-ui/';
 const asset = (path, type) => 'data:' + type + ';base64,' + fs.readFileSync(path).toString('base64');
 let flags = {};
 for (const n of require('../web/campaign-data.js').NATIONS) {
-  flags[n.iso2] = asset('node_modules/flag-icons/flags/4x3/' + n.iso2.toLowerCase() + '.svg', 'image/svg+xml');
+  flags[n.iso2] = asset(
+    'node_modules/flag-icons/flags/4x3/' + n.iso2.toLowerCase() + '.svg',
+    'image/svg+xml',
+  );
 }
 const icons = require('lucide');
 const names =
-  'Globe2 Globe Map MapPinned Flag Plane Ship Truck Factory Building2 Landmark University TrainFront Trees Mountain Compass Navigation RotateCcw RotateCw ArrowRight ChevronRight ChevronDown Check Plus Minus X Search Settings2 Volume2 VolumeX Music Play Pause FastForward SkipForward BookOpen Trophy Medal Newspaper CircleHelp Star Sparkles Crosshair Shield Handshake Coins ChartNoAxesColumn MapPin Users Route Target Move Focus LocateFixed PanelLeftClose PanelLeftOpen Shuffle Sun Moon Expand Layers Layers3 Maximize2 Minimize2 Earth Download Upload Save FileText NotebookPen Pencil TriangleAlert Info Anchor Construction Hammer History Undo2 ArrowLeft Timer Rotate3D Box Wind Banknote CalendarDays Crown MapPinPlus TrendingUp TentTree ChevronUp ArrowUpRight CircleCheck CircleDot ArrowUpDown Radio Binoculars CirclePlay Swords ShieldCheck PersonStanding ScrollText MoveRight Settings List Filter Mail CornerDownRight ClipboardList PackageCheck Megaphone MousePointer2 GripVertical Bell GraduationCap Eye EyeOff Navigation2 SlidersHorizontal'.split(
+  'Globe2 Globe Map MapPinned Flag Plane Ship Truck Factory Building2 Landmark University TrainFront Trees Mountain Compass Navigation RotateCcw RotateCw ArrowRight ChevronRight ChevronDown Check Plus Minus X Search Settings2 Volume2 VolumeX Music Play Pause FastForward SkipForward BookOpen Trophy Medal Newspaper CircleHelp Star Sparkles Crosshair Shield Handshake Coins ChartNoAxesColumn MapPin Users Route Target Move Focus LocateFixed PanelLeftClose PanelLeftOpen Shuffle Sun Moon Expand Layers Layers3 Maximize2 Minimize2 Earth Download Upload Save FileText NotebookPen Pencil TriangleAlert Info Anchor Construction Hammer History Undo2 ArrowLeft Timer Rotate3D Box Wind Banknote CalendarDays Crown MapPinPlus TrendingUp TentTree ChevronUp ArrowUpRight CircleCheck CircleDot ArrowUpDown Radio Binoculars CirclePlay Swords ShieldCheck PersonStanding ScrollText MoveRight Settings List Filter Mail CornerDownRight ClipboardList PackageCheck Megaphone MousePointer2 GripVertical Bell GraduationCap Eye EyeOff Navigation2 SlidersHorizontal Scan Sailboat LockKeyhole Milestone MapPinCheck Package Gem Waves Sparkle Send Store CableCar CircleArrowRight Ticket TimerReset Undo Rotate3D CirclePause CirclePlay Camera SkipForward Rewind MountainSnow CloudSun Cloud Mouse Pointer PlaneTakeoff Tent SunSnow Boxes Building ShieldPlus Maximize Minimize HandHeart'.split(
     ' ',
   );
 const art = {};
@@ -70,10 +78,13 @@ fs.writeFileSync(
 await build({
   entryPoints: ['atlas/app.js'],
   bundle: true,
+  define: { __ATLAS_MATH_ENABLED__: JSON.stringify(parent.mathEnabled) },
   minify: true,
   target: ['safari16', 'chrome110'],
   outfile: ui + 'game.js',
 });
+console.log('Atlas Command · Math ' + (parent.mathEnabled ? 'enabled' : 'disabled'));
 if (process.argv.includes('--zip')) {
-  execFileSync('python3', ['scripts/package-atlas.py'], { stdio: 'inherit' });
+  const flags = process.argv.includes('--update-local') ? ['--update-local'] : [];
+  execFileSync('python3', ['scripts/package-atlas.py', ...flags], { stdio: 'inherit' });
 }

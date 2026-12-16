@@ -1,5 +1,7 @@
 """Assemble the offline game, its Mac Dock shortcut and the learning transfer helper."""
 
+import argparse
+import json
 from html.parser import HTMLParser
 from pathlib import Path
 from struct import pack
@@ -17,10 +19,23 @@ START = """Atlas Command • Offline browser edition
 
 1. Extract the ZIP and move the whole Atlas Command folder to a permanent location.
 2. In Safari, open the top-level index.html in a regular window. Keep the Game folder beside it.
-3. Lead Mexico. Press T for Troops. Type Guatemala under Destination and press Enter.
-   Choose Nearest spare. Review the price, arrival day and possible losses, then click
-   Attack Guatemala. Spend influence now and take this independent country on arrival.
-4. Press Space to pause or play. Confirming orders restarts time. Check Goals for rewards.
+3. Try a battle on the opening screen. Pick Sword duel, Air chase or Harbor defense.
+   Use Camera for another view or drag the timeline to replay a moment.
+   Tap Photo to freeze a 3D scene. Drag to turn, pinch to zoom and Shift-drag
+   to move the frame. Save picture downloads a copy. Back returns to the replay.
+4. Choose Try Mexico, then Lead Mexico. Press T, type Guatemala under Destination and press
+   Enter. Pick 50%. Check the arrival day and influence cost, then choose Attack Guatemala.
+5. Press Space to pause or play. Confirming orders restarts time. Check Goals for rewards.
+
+Using a trackpad
+
+Slide two fingers to move the map. Pinch to zoom at the pointer. Hold Shift and slide to
+turn and tilt the map. You can also drag the small map at the bottom right to jump anywhere.
+Press E to find your empire. The compass points north. Click it to straighten the map.
+On the wide political map, names grow across connected empires. Use the switch under the
+small map to read individual country names again, or zoom in.
+Use Settings to switch to a mouse, change the graphics level or choose when to show scenes.
+If the map feels slow, choose Low. The game can switch to a flat map if 3D is unavailable.
 
 Keep Atlas Command in the Mac Dock
 
@@ -32,10 +47,24 @@ browser profile and game folder to see your saved campaign.
 
 Move troops and guard your borders
 
-To send troops to Ukraine, press T, type Ukraine under Destination and pick it from the list.
-Choose Nearest spare for the quickest spare unit or select a saved group. Defend your own
-country for free or attack across a border or sea link. Check the route before sending.
-Both lists show the fastest arrivals first. Nearest spare skips guards even if they are closer.
+Select a neighbor and choose Plan attack. On your land choose Move, or use Troops (T)
+and search for a destination. Choose From to limit your order to one country.
+Use Attack or Defend to browse countries. Urgent shows challenges and rebellions.
+Use the arrows beside the flag to compare trips. Only the final button sends troops.
+The slider picks an exact number from the troops that can reach your destination.
+25%, 50%, 75% and All mix the available types. Use +, − or Max beside one type to change it.
+Guards stay behind by default. Check how many groups will move before confirming.
+Pick units lets you choose individual numbers. Nearest spare chooses one available unit.
+
+Review on map shows the route and lets you change the amount. Defend your countries for
+free or attack across a border or sea link. An unopposed arrival raises your flag. When
+opponents meet, the scene uses your actual groups and the result from the campaign.
+A few figures represent a large army. The numbers show the full counts. News keeps your
+last 12 replays. Practice battles never spend points, move your troops or change the result.
+Choose News to find troops on the way or tap a traveling counter to see its route.
+Choose Time-lapse in News or Standings to watch past borders change. Drag the slider
+to a favorite day and choose Save map for a picture of your world.
+See all under Neighbors shows countries you can reach. Search by country or capital.
 
 Use Save group to name a selection. Click its name to recall the ready members. On either
 map, troops wear their empire’s color and yours have a white notch. Shift-click to add or
@@ -48,7 +77,7 @@ replacements or projects and spend development points. Every country adds one po
 Press T, select units and choose Guard borders, or click Guard beside a saved group.
 Follow all borders, the border near one of your countries or the border with a rival.
 Confirm once. Guards check the map daily and travel through friendly territory for free.
-A turquoise shield marks them on both maps. Press D and choose Standing orders to change
+Look for a turquoise dot on a stack or shield on a unit. Press D and choose Standing orders to change
 or end an assignment. Current journeys finish first.
 
 Open Train to buy multiple units at once. Type quantities for several types or use +5 or
@@ -57,7 +86,7 @@ to an existing guard group or create a new group. Review the total, then confirm
 
 Settings and Standings both have a Campaign difficulty slider. On Normal, rivals can
 recruit a mix of units every 6 days. Capture their countries to keep their facilities.
-Standings shows each empire's unit count. Difficulty changes leave math settings alone.
+Standings shows each empire's unit count.
 
 Check the range of possible losses for each side. Only the groups in the fight are at risk.
 On attack, your travelers face the groups at the destination. On defense, your guards face
@@ -71,6 +100,11 @@ Grow your empire
 
 You get a free group at home when you first reach 5 countries, then 10, 20, 30 and so on.
 At 10 countries you can face two challenges at once. At 25 you can face three.
+
+Once you reach 5 countries, try Goals → Great Projects. Choose Atlas Express to link
+three countries by rail and earn one extra influence each day. Ride the train to
+celebrate! Or choose University towns and finish two universities to unlock a star
+observatory and earn two more points a day. You can earn both prizes.
 
 Open Defense and choose Surrounded. Hold all a country’s neighbors, including sea links,
 for half price. It must have a land border. Once you hold three countries, an unguarded
@@ -101,31 +135,35 @@ After conquering the world, keep everyone at 40% or more for 36 days to win a me
 
 Build several projects at once
 
-Select a country you own. Click a gray + icon to see the price and requirements. Choose
-Build to spend development points and local materials. Try starting a city expansion and
-an industrial district together in Mexico. Each project has its own clock.
+Pick a country you own, then Build or Train. Tap a project to see its price and benefits.
+Only the gold button spends points. Switch between Build and Train to see what unlocks
+a new type of troop. The menu remembers your quantities while it stays open.
+Pick a railway, airport or harbor. When routes would change, choose Compare routes
+to check which trips improve and how long construction takes.
 
-Check the Materials meter and the slot count beside it. Each country has 2–6 slots and
+Check the materials count and the slot count beside it. Each country has 2–6 slots and
 stores 60–100 materials depending on its size. It normally recovers 5 materials per game day until
 full. Both finished buildings and active projects use slots. Older campaigns keep all
-their buildings and work underway. Even with every slot full, you can choose Train groups
-and train infantry with points alone.
+their buildings and work underway. You can train infantry even with every slot full.
 
 Coastal countries can build harbors. New crossings open when the harbor is ready.
 Check the Harbor card for destinations. Landlocked countries cannot build harbors.
 
-Play time and exploring the map
+Skyship Aurora
 
-The timer counts 15 minutes of active play, including festival games. You can finish a
-round in progress. The game pauses for one adaptive problem when time runs out. Hints and retries count. If you leave during math, choose Unlock
-time to finish. Practice is optional and has its own history.
+Press F or choose Skyship. Pick one of your countries and send builders to save project
+days, host a festival for happiness, or bring in spare infantry from another country.
+Fuel returns every 12 game days. Collect a stamp at each new destination. Your first
+three stamps unlock a larger tank. Look in Passport to see what you can earn next.
+{mail}
+Exploring the map
 
 Press G to switch between the globe and the map. Press B for Borders only to hide state lines
 and city labels. Edit borders is available before you start or in Settings.
 Each design saves its own campaign. Returning to the original borders also
-brings back the original campaign. Your math history and remaining play time follow you.
+brings back the original campaign.
 
-Select a country and choose Explore in 3D to visit its capital. Try Paris and the Eiffel Tower.
+Select a country and choose Explore to visit its capital. Try Paris and the Eiffel Tower.
 On either map, open Buildings and choose All. Zoom in or select a country to see its icons.
 Choose Airport to find airports already built or under construction. Tap one to visit it
 in the capital. Custom countries show buildings on the world map only. Hold Shift and drag
@@ -136,27 +174,11 @@ Berlin, Rome, Tokyo and Moscow have larger maps and custom landmarks. The other 
 automatically generated maps of their centers. Street and building coverage varies. Search
 for Knoxville to explore its wider area, including the Sunsphere.
 
-Open Practice for 10 mixed problems, even before choosing a country. Pick Answer only for
-just the final answer or Show every step to earn mastery marks. In guided whole-number
-multiplication, enter each small result, such as 45 for 5 × 9. The game handles carries
-and helps you add each column. You can choose a different goal and topic.
-Use the speaker button to hear the new campaign and study music.
-
-The game runs locally. No app, internet connection, server or Blender installation is required.
+{lessons}The game runs locally. No app, internet connection, server or Blender installation is required.
 Reopen the same folder in the same browser profile to continue. Use the game's backup option
 before moving the folder, changing browsers or clearing browser data.
 
-Keep your math progress from Decimal Dungeon
-
-The strategy map starts fresh. If the browser can see your earlier learning history, the game
-copies it when you first launch. To move your history manually, use Decimal-Dungeon-Transfer.zip
-with your original browser edition. Follow the transfer instructions there to export your file.
-In Atlas Command, open Academy. In Practice & progress, expand Move learning progress from Decimal Dungeon
-and choose Import Decimal Dungeon. With an existing PIN, go through Parent report & settings.
-Select Decimal-Dungeon-learning.json. Importing the same records twice will not duplicate them.
-Your older campaigns and unfinished work stay in Decimal Dungeon.
-
-Credits are included in Game/atlas-ui/licenses.txt and Game/historical-atlas-credits.html.
+{progress}Credits are included in Game/atlas-ui/licenses.txt and Game/historical-atlas-credits.html.
 Cities and regions use Natural Earth data. The street maps in Game/atlas-ui/cities and
 Game/atlas-ui/knoxville.js are adapted from © OpenStreetMap contributors via Protomaps
 and Geofabrik. These map databases are available under ODbL 1.0.
@@ -167,6 +189,42 @@ City center coordinates include data adapted from GeoNames under CC BY 4.0.
 https://www.geonames.org/
 https://creativecommons.org/licenses/by/4.0/
 """
+
+LESSONS = """Play time and the Academy
+
+By default you have 15 minutes of active play. Pausing, planning and watching a battle
+stop the timer. Festival games count, but you can finish the current round. When time is
+up, finish one adaptive problem for more time. Hints and retries count. Choose Unlock time
+to return to a problem. The timer and math progress follow you across maps.
+
+Open Practice for 10 mixed problems, even before choosing a country. Pick Answer only for
+just the final answer or Show every step to earn mastery marks. In guided whole-number
+multiplication, enter each small result, such as 45 for 5 × 9. The game handles carries
+and helps you add each column. You can choose a different goal and topic.
+Use the speaker button to hear the new campaign and study music.
+
+"""
+PROGRESS = """Keep your math progress from Decimal Dungeon
+
+The strategy map starts fresh. If the browser can see your earlier learning history, the game
+copies it when you first launch. To move your history manually, use Decimal-Dungeon-Transfer.zip
+with your original browser edition. Follow the transfer instructions there to export your file.
+In Atlas Command, open Academy. In Practice & progress, expand Move learning progress from Decimal Dungeon
+and choose Import Decimal Dungeon. With an existing PIN, go through Parent report & settings.
+Select Decimal-Dungeon-learning.json. Importing the same records twice will not duplicate them.
+Your older campaigns and unfinished work stay in Decimal Dungeon.
+
+"""
+MAIL = """Try Sky Mail for extra fuel. Solve three stops at a level you like.
+Hints are free and Sky Mail does not affect your Academy progress.
+"""
+
+
+def start_here(math_enabled):
+    return START.format(lessons=LESSONS if math_enabled else "",
+                        progress=PROGRESS if math_enabled else "",
+                        mail=MAIL if math_enabled else "")
+
 
 TRANSFER_STEPS = """Decimal Dungeon • Learning transfer for the offline browser edition
 
@@ -242,35 +300,74 @@ def write_shortcut(out, folder=""):
     out.writestr("__MACOSX/" + folder + "._" + name, header + info + icon)
 
 
-def package():
+def update_existing(archive, assets, staging):
+    """Update only the shipped game resources at the original local URL."""
+    folder = ROOT / "Atlas Command"
+    if not (folder / "Game/index.html").is_file():
+        print("No local installation to update. Extract Atlas-Command-Browser.zip to play.")
+        return
+    targets = sorted("Game/" + name for name in assets) + ["Start Here.txt", "Game/index.html"]
+    pending = []
+    with ZipFile(archive) as release:
+        for name in targets:
+            dest = folder / name
+            if dest.resolve() != dest:
+                raise ValueError(f"Unexpected link in the game folder: {name}")
+            if name == "Game/.atlas-settings.js" and dest.exists():
+                continue
+            data = release.read("Atlas Command/" + name)
+            if dest.is_file() and dest.read_bytes() == data:
+                continue
+            if dest.exists() and not dest.is_file():
+                raise ValueError(f"Expected a regular game file: {name}")
+            staged = staging / name
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            staged.write_bytes(data)
+            pending.append((staged, dest))
+    # Stage every change before replacing files, with the entry page last.
+    for staged, dest in pending:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        staged.replace(dest)
+    print(f"Updated {len(pending)} local game files. Reopen Atlas Command/index.html.")
+
+
+def package(update_local=False):
+    math_enabled = json.loads((ROOT / "Atlas-Parent.json").read_text(encoding="utf-8"))["mathEnabled"]
+    if type(math_enabled) is not bool:
+        raise ValueError("Expected a boolean mathEnabled in Atlas-Parent.json")
     parser = Resources()
     parser.feed((WEB / "atlas.html").read_text(encoding="utf-8"))
-    assets = parser.files | city_assets() | {
+    assets = parser.files | city_assets() | {f"atlas-ui/drill-{i}.webp" for i in range(4)} | {
         "assets/atlas-command.m4a", "assets/atlas-study.m4a",
-        "atlas-ui/pieces.png", "atlas-ui/licenses.txt", "historical-atlas-credits.html",
+        "atlas-ui/pieces.png", "atlas-ui/islands.webp", "atlas-ui/aurora.webp", "atlas-ui/medals.webp", "atlas-ui/wonders.webp", "atlas-ui/licenses.txt", "historical-atlas-credits.html",
     }
     # Stage the archives before replacing earlier release artifacts.
     with TemporaryDirectory(dir=ROOT) as tmp:
         with ZipFile(Path(tmp, BROWSER), "w", ZIP_DEFLATED) as out:
             out.writestr("Atlas Command/index.html", INDEX)
-            out.writestr("Atlas Command/Start Here.txt", START)
+            out.writestr("Atlas Command/Start Here.txt", start_here(math_enabled))
             out.write(WEB / "atlas.html", "Atlas Command/Game/index.html")
             for asset in sorted(assets):
                 out.write(WEB / asset, "Atlas Command/Game/" + asset)
             write_shortcut(out, "Atlas Command/")
-        with ZipFile(Path(tmp, DOCK), "w", ZIP_DEFLATED) as out:
-            write_shortcut(out)
-        with ZipFile(Path(tmp, TRANSFER), "w", ZIP_DEFLATED) as out:
-            out.writestr("Decimal Dungeon Transfer/Start Here.txt", TRANSFER_STEPS)
-            out.write(WEB / "panels.js", "Decimal Dungeon Transfer/Game/panels.js")
-        for filename in (BROWSER, DOCK, TRANSFER):
+        if not update_local:
+            with ZipFile(Path(tmp, DOCK), "w", ZIP_DEFLATED) as out:
+                write_shortcut(out)
+            with ZipFile(Path(tmp, TRANSFER), "w", ZIP_DEFLATED) as out:
+                out.writestr("Decimal Dungeon Transfer/Start Here.txt", TRANSFER_STEPS)
+                out.write(WEB / "panels.js", "Decimal Dungeon Transfer/Game/panels.js")
+        for filename in ((BROWSER,) if update_local else (BROWSER, DOCK, TRANSFER)):
             archive = Path(tmp, filename)
             with ZipFile(archive) as completed:
                 if completed.testzip():
                     raise ValueError(f"Corrupt archive: {filename}")
             archive.replace(ROOT / filename)
             print(f"Built {filename}")
+        if update_local:
+            update_existing(ROOT / BROWSER, assets, Path(tmp) / "resources")
 
 
 if __name__ == "__main__":
-    package()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--update-local", action="store_true")
+    package(parser.parse_args().update_local)

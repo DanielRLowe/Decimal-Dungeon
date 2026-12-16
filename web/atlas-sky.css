@@ -1,0 +1,356 @@
+#sheet:has(.sky) {
+  width: min(854px, 94vw);
+  max-height: 95dvh;
+}
+#sheet:has(.sky) .heading {
+  padding-block: 9px;
+}
+#sheet .content:has(.sky) {
+  padding: 0;
+}
+#sheet .sky {
+  display: grid;
+  grid-template-columns: 47% 53%;
+  min-height: min(485px, 77dvh);
+}
+.sky-left,
+.sky-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sky-left {
+  background: #0c1a28;
+  border-right: 1px solid #a28356;
+}
+.sky-banner,
+.sky-cover {
+  flex: auto;
+  min-height: 160px;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid #876944;
+}
+.sky-cover {
+  background: url('atlas-ui/aurora.webp') no-repeat center center/cover;
+}
+#game .sky-fuel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  bottom: 10px;
+  left: 13px;
+  border-radius: 5px;
+  background: #102335f5;
+  border: 1px solid #a3e8edbb;
+  padding: 6px 10px;
+  box-shadow: 0 1px 5px #0005;
+}
+.sky-fuel svg,
+.sky-fuel b {
+  color: #8df3d5;
+}
+#game .sky-fuel small {
+  font-size: 12px;
+  color: #f2e3c6;
+}
+#game .ship-log {
+  padding: 19px 22px;
+  display: grid;
+  gap: 10px;
+}
+#game .sky h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 17px;
+  color: #ffdc9c;
+}
+#game .ship-log p {
+  font-size: 14px;
+  margin: 0;
+  color: #d5e5ee;
+  line-height: 1.45;
+}
+#game .ship-log button {
+  min-height: 40px;
+  justify-content: flex-start;
+}
+#game .ship-log button svg:nth-of-type(2) {
+  margin-left: auto;
+}
+#game .ship-log .sky-reward {
+  color: #ffdf9a;
+  border-color: #ae854d;
+}
+.sky-right {
+  padding: 22px;
+  gap: 12px;
+  justify-content: center;
+}
+.sky-right label {
+  font-size: 16px;
+  font-weight: 800;
+}
+.sky-choose {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+#game .sky-flag .flag {
+  width: 52px;
+  height: 36px;
+  display: block;
+}
+#game .sky-choose select {
+  width: 0;
+  flex: 1;
+  min-width: 80px;
+  font-size: 16px;
+  padding: 9px 12px;
+}
+.sky-cargo {
+  display: grid;
+  gap: 7px;
+}
+#game .sky button.sky-package {
+  width: 100%;
+  justify-content: start;
+  min-height: 56px;
+  padding: 4px 9px;
+  border: 1px solid #587384;
+  background: linear-gradient(120deg, #243d4d, #1c3140);
+  font-size: 15px;
+}
+#game .sky .sky-package .island {
+  width: 51px;
+  flex-shrink: 0;
+}
+#game .sky-package small {
+  font-size: 13px;
+  margin-left: auto;
+  color: #cfdfeb;
+}
+#game .sky .sky-package.inactive:not([aria-pressed='true']) {
+  opacity: 0.6;
+}
+#game .sky .sky-package[aria-pressed='true'] {
+  border-color: #6be6cc;
+  background: linear-gradient(120deg, #26585a, #214847);
+  box-shadow: inset 0 0 0 1px #6be6cc;
+}
+#game .sky .sky-package[aria-pressed='true'] small {
+  color: #a2ffe8;
+}
+#game .sky button.sky-package:hover {
+  border-color: #ffe4a5;
+}
+#sheet .sky .sky-details {
+  line-height: 1.4;
+  color: #d5e8ef;
+  margin: 0;
+  font-size: 14px;
+  min-height: 3em;
+}
+#game .sky .primary {
+  min-height: 42px;
+}
+.sky-perks {
+  display: grid;
+}
+.sky-perks > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sky-perks > div > span {
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(#34515e, #1f3343);
+  border: 1px solid #a78b5f;
+  color: var(--brass);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.sky-perks .earned b {
+  color: #83f6d2;
+}
+.sky-perks small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sky-stamps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 106px;
+  overflow: auto;
+}
+.sky-stamps > span {
+  display: grid;
+  gap: 3px;
+  place-items: center;
+  width: 82px;
+  padding: 6px 3px;
+  border: 1px dashed #d8ab63;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.sky-stamps b {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+}
+#sheet .mail-stops {
+  display: grid;
+  gap: 1px;
+}
+.mail-stops > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 7px;
+  min-height: 34px;
+  border-radius: 4px;
+}
+.mail-stops b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-stops .here {
+  background: #4d4839;
+  color: #ffdb91;
+}
+.mail-stops .done {
+  color: #7bffd9;
+}
+.mail-stops .done svg {
+  margin-left: auto;
+}
+#sheet .air-letter {
+  color: #27272b;
+  background: #f7e6c5;
+  background-image: linear-gradient(140deg, #fff4da, #ead2a7);
+  box-shadow: 0 3px 7px #0004;
+  padding: 17px;
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+}
+#sheet .air-letter::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #b35442 0px 10px,
+    #fff0dc 10px 20px,
+    #36618b 20px 30px,
+    #fff0dc 30px 40px
+  );
+}
+.air-letter > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 850;
+  color: #724928;
+}
+#sheet .air-letter p {
+  color: #20303b;
+  font-weight: 800;
+  font-size: clamp(16px, 2.6dvh, 21px);
+  line-height: 1.44;
+  margin: 15px 0 20px;
+}
+#game .mail-answers button {
+  flex: 1;
+  min-height: 48px;
+  color: #fff;
+  background: linear-gradient(#32556c, #152937);
+  border: 1px solid #162e40;
+  font-size: 18px;
+  box-shadow: 0 2px 2px #3419064a;
+}
+#game .mail-answers button:hover:not(:disabled) {
+  background: #176d65;
+}
+#game .mail-answers button.right-answer {
+  background: #146352;
+  border-color: #fff;
+  opacity: 1;
+}
+#sheet .mail-help {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  min-height: 46px;
+  color: #e1edf7;
+}
+#sheet .mail-help button {
+  flex: none;
+}
+@media (max-height: 650px) {
+  #sheet .sky {
+    min-height: 380px;
+  }
+  #game .sky-right,
+  #game .ship-log {
+    padding: 12px 15px;
+    gap: 7px;
+  }
+  #game .sky button.sky-package {
+    min-height: 44px;
+    padding-block: 2px;
+  }
+  #game .sky .sky-package .island {
+    width: 44px;
+  }
+  #game .sky-banner,
+  #game .sky-cover {
+    min-height: 125px;
+  }
+  #game .sky .primary,
+  #game .ship-log button {
+    min-height: 35px;
+    padding-block: 6px;
+  }
+  .sky-perks > div {
+    padding-block: 4px;
+  }
+  #game .mail-stops > div {
+    padding-block: 2px;
+    min-height: 29px;
+  }
+}
+@media (max-width: 710px) {
+  #sheet .sky {
+    display: flex;
+    flex-direction: column;
+  }
+  .sky-cover,
+  .sky-banner {
+    height: 165px;
+    flex: none;
+  }
+  .sky-left {
+    border-right: 0;
+  }
+  #game .sky-right,
+  #game .ship-log {
+    padding: 12px;
+    gap: 8px;
+  }
+}

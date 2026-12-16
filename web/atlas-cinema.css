@@ -1,0 +1,410 @@
+/* Battle table and its compact version in Troop Command */
+#game .stage-view,
+#game .stage-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.stage-view {
+  background: linear-gradient(180deg, #65c5e2, #d0e3c4 55%, #66a665 56%, #236b56);
+}
+#game .stage-paper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+}
+#game .stage-paper .island {
+  width: auto;
+  height: 55%;
+}
+#game .stage-paper .island-aurora {
+  height: 35%;
+}
+#game .stage-paper .flag {
+  width: 64px;
+  max-width: 10vw;
+  position: relative;
+  top: -2dvh;
+}
+#sheet .ord-brief {
+  border: 1px solid #fffa;
+  min-height: 101px;
+  isolation: isolate;
+}
+#game .stage-badge,
+#game .drill-btn {
+  position: absolute;
+  bottom: 6px;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  border-radius: 7px;
+  border: 1px solid #fff5;
+  background: #082233d9;
+  padding: 4px 8px;
+  min-height: 28px;
+  font-weight: 850;
+}
+#game .stage-badge {
+  left: 6px;
+}
+#game .stage-badge svg,
+#game .drill-btn svg {
+  width: 15px;
+  height: 15px;
+}
+#game .drill-btn {
+  right: 6px;
+  color: #ffe8a7;
+}
+#game .drill-btn:hover {
+  color: white;
+  background: #233c4d;
+}
+#game #cinema {
+  width: min(95vw, 1330px, 161dvh);
+  max-width: none;
+  max-height: 96dvh;
+  border-radius: 19px;
+  background: linear-gradient(#19374a, #0c202e);
+  color: var(--ink);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #8bb1bf;
+  box-shadow: 0 20px 60px #0007;
+  font: inherit;
+  scrollbar-width: thin;
+}
+#cinema::backdrop {
+  background: #001320dc;
+}
+.film-top,
+.film-control,
+.film-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+}
+#game #cinema button {
+  min-height: 38px;
+  padding: 7px 12px;
+}
+#game #cinema .film-top button:last-child {
+  padding-inline: 9px;
+}
+#game #cinema .film-top .flag {
+  width: 53px;
+  height: 39px;
+  border-radius: 5px;
+}
+.film-name {
+  flex: 1;
+  min-width: 0;
+}
+#game .film-name h2 {
+  font-size: clamp(18px, 3.2dvh, 26px);
+  line-height: 1.12;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.film-top small {
+  color: var(--brass);
+  letter-spacing: 0.125em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 850;
+}
+.film-screen {
+  position: relative;
+  height: min(45vw, 62dvh, 570px);
+  overflow: hidden;
+  isolation: isolate;
+}
+.film-screen::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 38px #032c4430;
+}
+.film-title {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  pointer-events: none;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(90deg, transparent, #0e273ab8 12%, #0e273aef 50%, #0e273ab8 88%, transparent);
+  color: #fff1ce;
+  padding: 6px clamp(26px, 5vw, 70px);
+  white-space: nowrap;
+  text-shadow: 0 2px 4px #092033;
+}
+#game .film-title h2 {
+  font-size: clamp(17px, 3.8dvh, 36px);
+  margin: 0;
+  font-family: Cinzel, serif;
+}
+#game .film-title svg {
+  height: 4.5dvh;
+  width: 4.5dvh;
+  color: var(--brass);
+}
+.film-control {
+  padding-block: 9px;
+  background: #143044;
+  gap: 8px;
+}
+#game .film-control input {
+  appearance: none;
+  min-width: 66px;
+  height: 28px;
+  flex: 1;
+  cursor: ew-resize;
+  padding: 0;
+  background: transparent;
+  border: none;
+  --bar: linear-gradient(to right, #68e1d3 var(--progress, 0%), #395968 var(--progress, 0%));
+  margin: 0 8px;
+}
+.film-control input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 20px;
+  background: var(--bar);
+}
+.film-control input::-webkit-slider-thumb {
+  appearance: none;
+  background: #eaffee;
+  border: 2px solid #69f0d5;
+  margin-top: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.film-control input::-moz-range-track {
+  height: 6px;
+  border-radius: 20px;
+  background: var(--bar);
+}
+.film-control input::-moz-range-thumb {
+  background: #eaffee;
+  border: 2px solid #69f0d5;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.film-bottom {
+  justify-content: space-between;
+  font-size: 14px;
+  min-height: 62px;
+  line-height: 1.36;
+}
+.film-description {
+  text-align: center;
+  color: #f3deb7;
+  max-width: 55%;
+  margin: auto;
+  text-wrap: balance;
+}
+.film-bottom.is-delivery .film-description {
+  max-width: 100%;
+}
+.film-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 19%;
+}
+.film-side:last-child {
+  text-align: right;
+}
+.film-side b {
+  font-weight: 900;
+  color: #78e6cf;
+  font-size: 15px;
+}
+.film-side:last-child b {
+  color: #ffd79d;
+}
+.film-side span {
+  font-size: 13px;
+}
+#game .replays h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+#game .replays h3 svg {
+  color: var(--brass);
+}
+.replays > .row {
+  padding-bottom: 10px;
+}
+.film-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: min(213px, 34dvh);
+  overflow: auto;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+#game button.film-entry {
+  background: #173346;
+  padding: 8px;
+  gap: 8px;
+  text-align: left;
+  justify-content: start;
+  min-width: 0;
+}
+#game .film-entry span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+#game .film-entry b {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#game .film-entry small {
+  font-size: 11px;
+  color: #d2e7ed;
+}
+#game .film-entry svg {
+  color: #7ee1ca;
+}
+@media (max-height: 650px) {
+  #sheet .ord-brief {
+    min-height: 72px;
+  }
+  .film-top,
+  .film-control,
+  .film-bottom {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  #game #cinema button {
+    min-height: 32px;
+  }
+  .film-screen {
+    height: calc(94dvh - 170px);
+  }
+}
+@media (max-width: 670px) {
+  #game .film-top .secondary span {
+    display: none;
+  }
+  .film-top,
+  .film-control,
+  .film-bottom {
+    padding: 6px;
+    gap: 5px;
+  }
+  .film-bottom {
+    font-size: 12px;
+  }
+  .film-list {
+    grid-template-columns: 1fr;
+  }
+}
+#game #cinema select {
+  min-height: 38px;
+  border-color: #5d8294;
+  font-size: 14px;
+  padding: 6px 10px;
+  color: #ffe2ab;
+  cursor: pointer;
+  max-width: 30vw;
+}
+@media (max-width: 800px) {
+  #game #cinema .film-top button span {
+    display: none;
+  }
+  #game #cinema button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 570px) {
+  .film-top {
+    flex-wrap: wrap;
+  }
+  #game #cinema select {
+    order: 5;
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+#game #cinema .photo-gear,
+#game #cinema:has(.stage-paper) :is([data-film='camera'], [data-film='photo']) {
+  display: none;
+}
+#game #cinema.photo[open] {
+  width: 96vw;
+  height: 96dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+#game #cinema.photo :is(.film-top, .film-bottom, .film-title, [data-film='photo'], [data-film='continue']) {
+  display: none;
+}
+#game #cinema.photo .film-screen {
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+#game #cinema.photo .film-screen:active {
+  cursor: grabbing;
+}
+#game #cinema.photo .photo-gear {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#game #cinema .photo-tip {
+  flex: 1;
+  font-size: 13px;
+  text-align: center;
+  color: #d6e1ea;
+}
+#game #cinema [data-film='snapshot'] {
+  color: #ffe0a4;
+  border-color: #cfac6d;
+}
+@media (max-width: 800px) {
+  #game #cinema [data-film='photo'] span {
+    display: none;
+  }
+  #game #cinema .photo-tip {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 601px) {
+  #game #cinema.photo .photo-gear {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #game #cinema .photo-tip {
+    flex-basis: 100%;
+    order: -1;
+  }
+}

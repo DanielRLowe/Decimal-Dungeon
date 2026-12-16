@@ -71,7 +71,7 @@ export function deployment(s, to) {
         ? 'Moving a guard would weaken a border. Select a unit manually.'
         : S.previewOrder(s, ids, to).reason;
   }
-  return { suggested: best ? [best.id] : [], options, guards, reason };
+  return { suggested: best ? [best.id] : [], options, guards, reason, paths };
 }
 
 export function coverPlan(s, rows = borders(s)) {

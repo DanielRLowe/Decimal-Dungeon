@@ -223,7 +223,7 @@
     const { us } = estimate(s, troops, { length: count }, 'rebel', true);
     return { count, troops, us };
   }
-  function fight(s, id) {
+  function fight(s, id, observe) {
     if (!owns(s, id) || !s.countries[id].rebels) return fail('No rebels here.');
     const { count, troops, us } = fightInfo(s, id);
     if (troops.length < count) return fail('Bring at least ' + count + ' troops here first.');
@@ -231,14 +231,18 @@
     removeLosses(s, id, troops, lost, 'rebel');
     Object.assign(s.countries[id], { rebels: 0, defectors: [], retakeDay: 0, happiness: 50, moodDays: TURN });
     story(s, 'Reconquered ' + name(s, id) + '. Happiness restored to 50%.', id);
+    observe?.({
+      kind: 'reclaim', country: id, owner: -1, day: s.day, participants: troops,
+      rebels: count, won: true, report: { lost, enemyLost: count },
+    });
     return { ...ok(), lost };
   }
-  function arrive(s, reports) {
+  function arrive(s, reports, observe) {
     s.countries.forEach((c, id) => {
       if (!c.retakeDay || c.retakeDay > s.day) return;
       c.retakeDay = 0;
       const enemyLost = c.rebels;
-      const r = fight(s, id);
+      const r = fight(s, id, observe);
       if (r.ok) reports.push({ country: id, reconquered: true, lost: r.lost, enemyLost });
       else story(s, name(s, id) + ' needs more troops to reconquer it.', id);
     });
@@ -357,6 +361,7 @@
     streak,
     venueCheck,
     build,
+    skyFestival: (s, id, amount) => celebrate(s, id, { ids: [id], label: 'Aurora' }, amount),
     fightInfo,
     fight,
     area,

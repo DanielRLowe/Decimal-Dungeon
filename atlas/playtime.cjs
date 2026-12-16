@@ -15,7 +15,7 @@ const valid = (s) =>
   typeof s.id === 'string' &&
   /^[\d-]{1,64}$/.test(s.id);
 
-function create(settings, uid, saved) {
+function create(settings, uid, saved, enabled = true) {
   const minutes = settings?.intervalMinutes,
     count = settings?.problemsPerBreak;
   const interval = Number.isFinite(minutes) && minutes >= 1 / 60 && minutes <= 1440 ? minutes : 15;
@@ -23,9 +23,10 @@ function create(settings, uid, saved) {
   const required = Number.isInteger(count) && count >= 1 && count <= 100 ? count : 1;
   const fresh = (cycle) => ({ version: 1, cycle, used: 0, solved: 0, id: uid() });
   let state = valid(saved) ? { ...saved } : fresh(0);
-  if (state.solved >= required) state = fresh(state.cycle + 1);
+  if (enabled && state.solved >= required) state = fresh(state.cycle + 1);
 
   return {
+    enabled,
     interval,
     required,
     get solved() {
@@ -38,7 +39,7 @@ function create(settings, uid, saved) {
       return Math.max(0, duration - state.used);
     },
     get locked() {
-      return this.remaining === 0;
+      return enabled && this.remaining === 0;
     },
     get display() {
       const seconds = Math.ceil(this.remaining / 1000);
@@ -49,7 +50,7 @@ function create(settings, uid, saved) {
     },
     // A suspended tab should never use up a whole break when it wakes.
     advance(ms, running) {
-      if (!running || this.locked || !Number.isFinite(ms) || ms <= 0 || ms > 5000) return false;
+      if (!enabled || !running || this.locked || !Number.isFinite(ms) || ms <= 0 || ms > 5000) return false;
       state.used = Math.min(state.used + ms, duration);
       return this.locked;
     },

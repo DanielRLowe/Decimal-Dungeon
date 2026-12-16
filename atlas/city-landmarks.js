@@ -11,7 +11,7 @@ const limestone = 0xe2c99b,
   gold = 0xfbc552;
 const slate = 0x324957,
   bronze = 0x45847c;
-function builders() {
+export function builders() {
   const positions = [],
     colors = [],
     swatches = new Map();

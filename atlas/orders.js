@@ -1,3 +1,5 @@
+import { destinationBook } from './destinations.js';
+import { armyPicker } from './army-picker.js';
 import { agreementBlock, borders, deployment, surrenderNote, battleNote } from './deployment.js';
 import { clean } from './places.js';
 
@@ -7,6 +9,8 @@ export function openOrders({
   s,
   initial = null,
   initialTarget = null,
+  initialSite = null,
+  initialShare = null,
   selected,
   icon,
   flag,
@@ -16,6 +20,7 @@ export function openOrders({
   modal,
   dialog,
   save,
+  onPreview,
   onChoose,
   onDispatch,
   onPact,
@@ -51,17 +56,10 @@ export function openOrders({
   let editing = null;
   let target = initialTarget;
   let trip = target == null ? null : deployment(s, target);
-  // Don't silently include a slower unit if the fastest one is on guard.
-  const fastestSpare = () => {
-    if (!trip) return null;
-    const first = trip.options.values().next().value;
-    return trip.options.get(trip.suggested[0])?.days === first?.days ? trip.suggested : [];
-  };
-  let picked = pickReady(
-    initial ??
-      fastestSpare() ??
-      (countries.get(selected) || []).filter((u) => !duty.has(u.id)).map((u) => u.id),
-  );
+  let picked = pickReady(initial ?? []);
+  let individual = false;
+  let openCountry = null;
+  let page = 0;
   let shown = new Map();
   let matches = [];
   let cursor = 0;
@@ -92,11 +90,13 @@ export function openOrders({
     <section class="orders">
       <div class="ord-roster">
         <div class="ord-row ord-heading">
-          <h3>Units <small>${ready.size} of ${units.length} ready</small></h3>
+          <h3>Send troops <small>${ready.size} of ${units.length} ready</small></h3>
           ${button('train', icon('Plus') + 'Train', 'secondary')}
         </div>
+        <section class="ord-summary"></section>
+        <section class="ord-manual" hidden>
         <div class="ord-filters">
-          ${field('ord-filter', 'Find unit or location')}
+          ${field('ord-filter', 'Unit or country')}
           <select id="ord-type" aria-label="Unit type">
             <option value="">All types</option>
             ${Object.entries(S.TROOPS)
@@ -113,6 +113,7 @@ export function openOrders({
         </div>
         <div class="ord-tools ord-row"></div>
         <div class="ord-list" aria-label="Troops"></div>
+        </section>
         <div class="ord-saved"></div>
         <div class="ord-note" role="status"></div>
       </div>
@@ -137,6 +138,26 @@ export function openOrders({
   const statusFilter = el('#ord-status');
   const typeFilter = el('#ord-type');
   const locationFilter = el('#ord-filter');
+  const picker = armyPicker({
+    root,
+    s,
+    units,
+    rows: exposed,
+    icon,
+    show,
+    initialSite,
+    initialShare,
+    automatic: () => !explicit,
+    change(ids, suggested = false) {
+      picked = ids;
+      explicit = !suggested;
+      refreshSaved();
+      renderDestination();
+    },
+  });
+  picker.prepare(target, trip, duty);
+  if (!explicit)
+    picked = target != null ? picker.auto() : initialSite != null ? picker.fraction(100) : new Set();
   function groupList() {
     if (!s.squads.length)
       return '<small class="ord-info">Save a selection as a group to choose it again later.</small>';
@@ -209,7 +230,7 @@ export function openOrders({
       button('commit', updating ? 'Update' : 'Save', 'primary', !picked.size && !locked) +
       button('cancel', 'Cancel', 'secondary') +
       '</div>' +
-      '<div class="ord-row"><small>Choose members below.' +
+      '<div class="ord-row"><small>Choose members above.' +
       (locked ? ' ' + locked + ' on the move will stay in the group.' : '') +
       '</small>' +
       (updating ? button('remove', 'Remove group', 'textlink danger') : '') +
@@ -280,6 +301,17 @@ export function openOrders({
   }
 
   function roster(reset = false) {
+    el('.ord-manual').hidden = !individual;
+    el('.ord-summary').hidden = individual;
+    if (!individual) {
+      picker.reflect(picked);
+      list.replaceChildren();
+      return;
+    }
+    if (reset) {
+      openCountry = null;
+      page = 0;
+    }
     const top = reset ? 0 : list.scrollTop;
     const q = clean(locationFilter.value),
       type = typeFilter.value,
@@ -305,40 +337,76 @@ export function openOrders({
     const filtered = q || type || status;
     const count = filtered ? shownIds().length : ready.size;
     el('.ord-tools').innerHTML =
+      button('totals', icon('ArrowLeft') + 'Totals', 'secondary') +
       '<b aria-live="polite">' +
       picked.size +
       ' selected</b>' +
-      (trip ? '<small>Fastest first</small>' : '') +
-      button(
-        'all',
-        filtered ? 'Select shown · ' + count : 'Select all ready · ' + count,
-        'secondary',
-        !count,
-      ) +
-      button('clear', 'Clear', 'textlink', !picked.size);
-    // Split a location across arrival times if its units travel at different
-    // speeds. "Select here" still applies to all shown units in that country.
-    let sections = [...shown];
-    if (trip) {
-      const rank = new Map([...trip.options.keys()].map((id, i) => [id, i]));
-      const ordered = [...shown.values()]
-        .flat()
-        .sort(
-          (a, b) =>
-            (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) ||
-            Number(!!a.move) - Number(!!b.move),
-        );
-      sections = [];
-      for (const u of ordered) {
-        if (sections.at(-1)?.[0] !== u.country) sections.push([u.country, []]);
-        sections.at(-1)[1].push(u);
-      }
-    }
-    list.innerHTML =
-      sections.map(countryRows).join('') ||
-      (units.length
-        ? '<p>No matching units. ' + button('reset', 'Clear filters', 'textlink') + '</p>'
-        : '<p>Train a unit to begin.</p>');
+      button('allVisible', filtered ? 'All shown · ' + count : 'All ready · ' + count, 'secondary', !count) +
+      button('clearVisible', 'Clear', 'textlink', !picked.size);
+    // Never create a screenful of nodes for a 500-member unit type. Keep
+    // every country one tap away and paginate a single country's IDs.
+    const rank = new Map([...(trip?.options.keys() ?? [])].map((id, i) => [id, i]));
+    const sorted = [...shown].map(([id, members]) => {
+      if (trip) members.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+      return [id, members];
+    });
+    if (trip) sorted.sort((a, b) => (rank.get(a[1][0].id) ?? Infinity) - (rank.get(b[1][0].id) ?? Infinity));
+    const perPage = 24;
+    if (openCountry != null && !shown.has(openCountry)) openCountry = null;
+    if (openCountry != null) {
+      const members = shown.get(openCountry);
+      page = Math.min(page, Math.floor((members.length - 1) / perPage));
+      const bar =
+        '<div class="ord-row ord-pages">' +
+        button('backSites', icon('ArrowLeft') + ' Countries', 'textlink') +
+        (members.length > perPage
+          ? button('prevPage', icon('ArrowLeft'), 'secondary', !page, 'Previous units') +
+            '<small>' +
+            (page + 1) +
+            ' / ' +
+            Math.ceil(members.length / perPage) +
+            '</small>' +
+            button(
+              'nextPage',
+              icon('ArrowRight'),
+              'secondary',
+              (page + 1) * perPage >= members.length,
+              'Next units',
+            )
+          : '') +
+        '</div>';
+      list.innerHTML = bar + countryRows([openCountry, members.slice(page * perPage, (page + 1) * perPage)]);
+    } else
+      list.innerHTML =
+        sorted
+          .map(([id, members]) => {
+            const count = members.filter((u) => picked.has(u.id)).length;
+            const types = Object.keys(S.TROOPS)
+              .map((k) => {
+                const n = members.filter((u) => u.type === k).length;
+                return n ? piece(k) + '<b>' + n + '</b>' : '';
+              })
+              .join('');
+            return button(
+              'openSite:' + id,
+              flag(id) +
+                '<b>' +
+                show(id) +
+                '</b><span>' +
+                types +
+                '</span><small>' +
+                count +
+                '/' +
+                members.length +
+                '</small>' +
+                icon('ChevronRight'),
+              'ord-site',
+            );
+          })
+          .join('') ||
+        (units.length
+          ? '<p>No matching units. ' + button('reset', 'Clear filters', 'textlink') + '</p>'
+          : '<p>Train a unit to begin.</p>');
     list.scrollTop = top;
   }
   function shownIds() {
@@ -360,32 +428,8 @@ export function openOrders({
     );
   }
 
-  function suggestions() {
-    const rebels = s.countries.flatMap((c, id) => (c.rebels ? [id] : []));
-    const needs = exposed.filter((b) => b.due != null || (!b.guards && !b.incoming));
-    return (
-      '<div class="ord-intro">Pick a destination here or on the map. Troops guard your countries and claim new ones on arrival.</div>' +
-      (rebels.length
-        ? '<div class="eyebrow">Reconquer</div>' +
-          rebels.map((id) => countryButton(id, s.countries[id].rebels + ' rebels')).join('')
-        : '') +
-      (needs.length
-        ? '<div class="eyebrow">Needs cover</div>' +
-          needs
-            .slice(0, 3)
-            .map((b) => countryButton(b.id, b.due != null ? 'Defend by day ' + b.due : 'Unguarded'))
-            .join('')
-        : '') +
-      (frontier.length
-        ? '<div class="eyebrow">Neighbors</div>' + frontier.map((id) => countryButton(id, 'Attack')).join('')
-        : '') +
-      (!needs.length && !frontier.length
-        ? '<div class="eyebrow">Your borders</div>' +
-          exposed.map((b) => countryButton(b.id, 'Defend')).join('')
-        : '')
-    );
-  }
-
+  const book = destinationBook({ s, frontier, exposed, countryOrder, icon, flag, show, html, button });
+  book.select(target);
   function searchCountries(q) {
     // A current name or original country name wins over a partial match in a
     // capital. Search never sends an order, even when Enter selects a result.
@@ -416,7 +460,7 @@ export function openOrders({
     choices.scrollTop = 0;
   }
 
-  function destination() {
+  function destination(plan) {
     const defense = s.owners[target] === 0;
     const owner = s.factions[s.owners[target]];
     const challenge = s.warnings.find((w) => w.target === target);
@@ -429,11 +473,7 @@ export function openOrders({
         : owner
           ? html(owner.name)
           : 'Independent nation';
-    // A protected guard can be geographically closer than the first spare
-    // unit. Always show the recommendation so the player can check it.
-    const nearby = [...trip.options].slice(0, 3);
-    const spare = trip.options.get(trip.suggested[0]);
-    if (spare && !nearby.some(([id]) => id === trip.suggested[0])) nearby.push([trip.suggested[0], spare]);
+    const spare = trip.options.get(picker.nearest()?.id);
     return (
       '<div class="ord-target ord-row">' +
       flag(target) +
@@ -442,51 +482,30 @@ export function openOrders({
       '</b><small>' +
       note +
       '</small></div>' +
+      book.arrows(target) +
       button('untarget', icon('X'), 'square', false, 'Clear destination') +
       '</div>' +
-      (nearby.length
-        ? '<div class="ord-row ord-nearest"><b>Fastest arrivals</b>' +
-          button(
-            'suggest',
-            icon('LocateFixed') + 'Nearest spare' + (spare ? ' · ' + duration(spare.days) : ''),
-            'secondary',
-            !spare,
-          ) +
-          '</div>' +
-          nearby
-            .map(([id, option]) => {
-              const u = byId.get(id);
-              return button(
-                'near:' + id,
-                (picked.has(id) ? icon('Check') : icon('Plus')) +
-                  '<span>' +
-                  html(label(u)) +
-                  ' · ' +
-                  show(option.from) +
-                  '</span><small>' +
-                  (trip.guards.has(id) ? 'Guard · ' : '') +
-                  duration(option.days) +
-                  '</small>',
-                'ord-near' + (picked.has(id) ? ' included' : ''),
-                false,
-                (picked.has(id) ? 'Deselect ' : 'Select ') + S.TROOPS[u.type].name + ' ' + id,
-              );
-            })
-            .join('')
+      '<div class="ord-brief" aria-hidden="true"></div>' +
+      (spare
+        ? '<div class="ord-row ord-nearest">' +
+          button('suggest', icon('LocateFixed') + 'Nearest spare · ' + duration(spare.days), 'secondary') +
+          button('smart', icon('Sparkles') + 'Suggest team', 'secondary') +
+          '</div>'
         : '') +
+      '<small class="ord-origin" hidden></small>' +
       (S.relation(s, target)
         ? '<p class="ord-hint">' + html(agreementBlock(s, target)) + '</p>'
-        : trip.reason
+        : trip.reason && !plan?.ok
           ? '<p class="ord-hint">' + html(trip.reason) + '</p>'
           : '')
     );
   }
 
-  function orderSummary() {
+  function orderSummary(plan) {
     if (editing) return '<small>Finish editing the group to give orders.</small>';
     if (clean(finder.value)) return matches.length ? '<small>Choose a result or press Enter.</small>' : '';
     const ids = [...picked];
-    const plan = target != null && ids.length ? S.previewOrder(s, ids, target) : null;
+
     if (target != null && S.relation(s, target))
       return button('reviewPact', icon('Handshake') + ' Review agreement', 'primary full', !!editing);
     const warning = S.exposedBorder(s, plan ? plan.units : ids);
@@ -567,29 +586,62 @@ export function openOrders({
     );
   }
 
+  let previousCard;
+  let destinations, lastAvailable;
   function renderDestination() {
     const q = clean(finder.value);
-    if (q) searchCountries(q);
-    else {
+    const plan =
+      !q && target != null && picked.size ? S.previewOrder(s, [...picked], target, trip.paths) : null;
+    if (q) {
+      previousCard = null;
+      searchCountries(q);
+    } else {
       matches = [];
-      const top = choices.scrollTop;
-      choices.innerHTML = target == null ? suggestions() : destination();
-      choices.scrollTop = top;
+      // Keep the live scene mounted while adjusting the mix. Replacing the
+      // entire card on every trackpad event loses focus and flashes the canvas.
+      if (target == null && lastAvailable !== picker.available) {
+        lastAvailable = picker.available;
+        destinations = book.menu(lastAvailable);
+      }
+      const card = target == null ? destinations : destination(plan);
+      if (previousCard !== card) {
+        const top = choices.scrollTop;
+        choices.innerHTML = card;
+        previousCard = card;
+        choices.scrollTop = top;
+      }
+      if (target != null) {
+        const label = el('.ord-origin');
+        const origins = new Set((plan?.units || []).map((id) => byId.get(id).country));
+        label.hidden = !origins.size;
+        label.textContent = origins.size
+          ? 'From ' +
+            [...origins]
+              .slice(0, 3)
+              .map((id) => S.name(s, id))
+              .join(', ') +
+            (origins.size > 3 ? ' +' + (origins.size - 3) + ' more' : '')
+          : '';
+        onPreview?.(el('.ord-brief'), target, plan);
+      }
     }
-    review.innerHTML = orderSummary();
+    review.innerHTML = orderSummary(plan);
   }
-  function selectTarget(id) {
+  function selectTarget(id, focus = 'suggest') {
+    book.select(id);
     target = id;
     trip = id == null ? null : deployment(s, id);
-    if (!explicit) picked = pickReady(fastestSpare() ?? []);
+    picker.prepare(target, trip, duty);
+    if (picker.percent != null) picked = picker.fraction(picker.percent);
+    else if (!explicit) picked = target == null ? new Set() : picker.auto();
     list.scrollTop = 0;
     finder.value = '';
     choices.scrollTop = 0;
-    render('', id == null ? '' : 'suggest');
+    render('', id == null ? '' : focus);
     if (id == null) finder.focus();
   }
 
-  function render(message = '', focus = '') {
+  function refreshSaved() {
     const groupTop = el('.ord-groups')?.scrollTop || 0;
     el('.ord-saved').innerHTML = editing
       ? editForm()
@@ -599,6 +651,9 @@ export function openOrders({
         '</div>' +
         groupList();
     if (el('.ord-groups')) el('.ord-groups').scrollTop = groupTop;
+  }
+  function render(message = '', focus = '') {
+    refreshSaved();
     el('.ord-note').innerHTML = message;
     el('[data-order="train"]').disabled = !!editing;
     el('[data-order="defense"]').disabled = !!editing;
@@ -612,6 +667,7 @@ export function openOrders({
     for (const id of ids) if (ready.has(id)) clear ? picked.delete(id) : picked.add(id);
   }
   function edit(group) {
+    picker.reset();
     editing = {
       id: group?.id,
       original: group?.name,
@@ -636,6 +692,7 @@ export function openOrders({
   function refreshGroups() {
     duty = S.guardDuty(s);
     if (target != null) trip = deployment(s, target);
+    picker.prepare(target, trip, duty);
     save();
   }
 
@@ -684,8 +741,25 @@ export function openOrders({
     e.stopPropagation();
     const [action, num] = control.dataset.order.split(':'),
       id = Number(num);
-    if (['all', 'clear', 'near', 'unit', 'country', 'group', 'combine', 'commit', 'suggest'].includes(action))
+    if (
+      [
+        'all',
+        'percent',
+        'clear',
+        'allVisible',
+        'clearVisible',
+        'unit',
+        'country',
+        'group',
+        'combine',
+        'commit',
+        'suggest',
+        'smart',
+      ].includes(action)
+    ) {
       explicit = true;
+      picker.reset();
+    }
     switch (action) {
       case 'train':
         onTrain();
@@ -707,10 +781,22 @@ export function openOrders({
         return;
       }
       case 'choose':
-        if (picked.size) onChoose([...picked], target);
+        if (picked.size) onChoose([...picked], target, picker.mapSelection);
         return;
       case 'dispatch':
         if (picked.size && target != null) onDispatch([...picked], target);
+        return;
+      case 'list':
+      case 'page':
+        if (action === 'page') book.flip(id);
+        else book.change(id);
+        destinations = book.menu(picker.available);
+        choices.scrollTop = 0;
+        renderDestination();
+        el('[data-order="' + control.dataset.order + '"]')?.focus({ preventScroll: true });
+        return;
+      case 'swap':
+        selectTarget(book.swap(target, id), control.dataset.order);
         return;
       case 'destination':
         selectTarget(id);
@@ -719,20 +805,49 @@ export function openOrders({
         selectTarget(null);
         return;
       case 'suggest':
-        picked = pickReady(trip.suggested);
+        picked = pickReady([picker.nearest()?.id]);
         resetFilters();
         list.scrollTop = 0;
         break;
       case 'reset':
         resetFilters();
         break;
+      case 'openSite':
+        openCountry = id;
+        page = 0;
+        list.scrollTop = 0;
+        break;
+      case 'prevPage':
+      case 'nextPage':
+        page += action === 'prevPage' ? -1 : 1;
+        list.scrollTop = 0;
+        break;
+      case 'backSites':
+        openCountry = null;
+        list.scrollTop = 0;
+        break;
+      case 'totals':
+      case 'details':
+        individual = action === 'details';
+        resetFilters();
+        openCountry = null;
+        list.scrollTop = 0;
+        break;
+      case 'smart':
+        picked = picker.auto();
+        explicit = false;
+        break;
       case 'all':
+      case 'percent':
+        picked = picker.fraction(action === 'all' ? 100 : id);
+        break;
+      case 'allVisible':
         for (const i of shownIds()) picked.add(i);
         break;
+      case 'clearVisible':
       case 'clear':
         picked.clear();
         break;
-      case 'near':
       case 'unit':
         toggle([id]);
         break;

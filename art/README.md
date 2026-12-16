@@ -29,3 +29,18 @@ inkscape art/atlas-icon.svg --export-filename=web/atlas-ui/atlas-icon.png --expo
 swift scripts/atlas-icon.swift
 npm run package
 ```
+
+## Scenery and battlefields
+
+The opening picture is [original key art for Aurora](aurora.md). The ship in motion, landmarks, soldiers, buildings and landscapes use 3D geometry. The [scenery](atlas-scenery.blend) and [toolbar medals](atlas-medals.blend) are editable Blender scenes. Godot generates six terrain heightfields for the WebGL renderer. All outputs are prebuilt for offline play.
+
+Run from the project root to regenerate the scenery, icons and terrains with Blender 5.3 and Godot 4.8.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 -P scripts/atlas-scenery.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 -P scripts/atlas-medals.py
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path scripts/landscapes --script terrain.gd
+npm run package
+```
+
+The four practice posters are screenshots from the game's own replay camera. To capture fresh frames in a disposable WebKit profile, run `node scripts/preview-atlas.mjs posters 1024x540`. To capture the [silent practice video](atlas-in-action.mp4), run `node scripts/preview-atlas.mjs reel 1152x648` and encode the numbered JPEGs at 24 frames per second. The script prints the temporary output path.

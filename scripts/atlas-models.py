@@ -576,9 +576,10 @@ def showcase(objects):
     bpy.ops.render.render(write_still=True)
 
 
-objects = [build() for build in [soldier, tank, jet, ship, helicopter, truck, city, industry,
-                                 rail, airport, port, university, tree, rock, flag, landmark]]
-bpy.ops.export_scene.gltf(filepath=str(GLB), export_texcoords=False, export_vertex_color='ACTIVE',
-                          export_attributes=True, export_animations=False, export_yup=True)
-check_export(objects)
-showcase(objects)
+if __name__ == "__main__":
+    objects = [build() for build in [soldier, tank, jet, ship, helicopter, truck, city, industry,
+                                     rail, airport, port, university, tree, rock, flag, landmark]]
+    bpy.ops.export_scene.gltf(filepath=str(GLB), export_texcoords=False, export_vertex_color='ACTIVE',
+                              export_attributes=True, export_animations=False, export_yup=True)
+    check_export(objects)
+    showcase(objects)
